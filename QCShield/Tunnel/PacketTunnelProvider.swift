@@ -2,7 +2,9 @@ import Foundation
 import NetworkExtension
 import Darwin
 
-final class PacketTunnelProvider: NEPacketTunnelProvider {
+// The provider bridges NE callbacks and tasks. All mutable session state is accessed
+// only on the serial DNS queue. The async checks capture immutable scopes and IDs.
+final class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked Sendable {
     private let queue = DispatchQueue(label: "QCShield.DNS")
     private var generation = 0
     private var filter: DNSFilter?

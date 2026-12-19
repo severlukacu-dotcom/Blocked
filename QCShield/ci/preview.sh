@@ -10,20 +10,25 @@ preferred=next((d for d in devices if d["name"]=="iPhone 16 Pro"),devices[0])
 print(preferred["udid"])')
 xcrun simctl boot "$udid" || true
 trap 'xcrun simctl shutdown "$udid" || true' EXIT
+# The simulator needs an application identity for its own local Keychain.
+# Xcode supplies the simulated entitlements and ad hoc signature. No device profiles.
 xcodebuild -quiet -project QCShield.xcodeproj -scheme QCShield -configuration Debug \
   -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "$PWD/build/Preview" \
-  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+  CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=YES CODE_SIGN_IDENTITY="-" build
 app=build/Preview/Build/Products/Debug-iphonesimulator/QCShield.app
+codesign --verify --strict "$app"
 xcrun simctl bootstatus "$udid" -b
 xcrun simctl install "$udid" "$app"
 xcrun simctl ui "$udid" appearance light
-xcrun simctl launch "$udid" com.quocchien.QCShield -PreviewDashboard -AppleLanguages '(vi)' -AppleLocale vi_VN
+xcrun simctl launch "$udid" com.quocchien.QCShield -PreviewDashboard -CheckKeychain -AppleLanguages '(vi)' -AppleLocale vi_VN
 sleep 5
 mkdir -p build/screens
 xcrun simctl io "$udid" screenshot build/screens/QCShield-Light.png
 # Run the same binary against sample 1.4 storage on the disposable simulator.
 xcrun simctl terminate "$udid" com.quocchien.QCShield
 container=$(xcrun simctl get_app_container "$udid" com.quocchien.QCShield data)
+test -f "$container/Library/Caches/qc-keychain-ok"
+echo "Passed simulator Keychain create, update and read using the default access group"
 python3 - "$container" <<'FIXTURE'
 import json,sys,uuid
 from pathlib import Path

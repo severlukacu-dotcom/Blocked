@@ -14,7 +14,7 @@ QCShield dùng VPN cục bộ để lọc một nhóm truy vấn DNS trên iPhon
 
 | Thao tác | Tác dụng |
 | --- | --- |
-| Gia hạn | Cộng vào hạn cũ. Nếu đã hết hạn, tính từ hiện tại. Trước khi kích hoạt, chỉ tăng thời lượng. |
+| Gia hạn | Cộng vào hạn cũ. Nếu đã hết hạn, tính từ hiện tại. Trước khi kích hoạt, chỉ tăng thời lượng sử dụng sau kích hoạt. |
 | Đặt lại thời hạn | Thay thời lượng chờ kích hoạt, hoặc đặt hạn mới tính từ bây giờ cho key đã dùng. |
 | Thu hồi / mở lại | Ngừng hoặc cho phép sử dụng lại, thời gian vẫn trôi. |
 | Cấp lại cho máy khác | Vô hiệu hóa mã và phiên cũ, cấp mã mới giữ hạn và trạng thái thu hồi. |
@@ -113,7 +113,7 @@ bash QCShield/ci/build.sh
 bash QCShield/ci/package.sh
 ```
 
-Quy trình cũng kiểm thử tệp sao lưu, gộp, thay thế, xử lý trùng, chọn nhiều và hoàn tác. GitHub Actions thử mở màn hình chính, chọn nhiều và sao lưu trên trình giả lập iPhone, chụp giao diện sáng và tối trong artifact **QCShield-Preview** khi có trình giả lập phù hợp. Bước này không kiểm tra kết nối VPN thật.
+Quy trình cũng kiểm thử tệp sao lưu, gộp, thay thế, xử lý trùng, chọn nhiều và hoàn tác. GitHub Actions thử mở màn hình chính, chọn nhiều và sao lưu trên trình giả lập iPhone, chụp giao diện sáng và tối trong artifact **QCShield-Preview** khi có trình giả lập phù hợp. Bản giả lập dùng chữ ký cục bộ của Xcode và kiểm tra ghi, cập nhật, đọc lại Keychain. Bước này không kiểm tra kết nối VPN thật.
 
 Kết quả nằm trong `QCShield/build/output/`. Trên iPhone thử nghiệm, kiểm tra một tên có thể phân giải trước khi bật, so sánh với một tên không thuộc danh sách và thử lại sau khi tắt. Dùng trình phân giải của hệ thống. Thử cả Wi-Fi và mạng di động, chờ bộ nhớ đệm hết hạn khi cần.
 

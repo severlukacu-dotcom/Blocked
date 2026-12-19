@@ -124,6 +124,7 @@ struct Dashboard: View {
             await access.refresh(force: true)
             #if targetEnvironment(simulator)
             let args = ProcessInfo.processInfo.arguments
+            if args.contains("-CheckKeychain") { access.verifySimulatorStorage() }
             if args.contains("-PreviewBatch"), let group = store.book.personal.first { sheet = .batch(group) }
             if args.contains("-PreviewBackup") { sheet = .backup }
             if args.contains("-PreviewKey") { sheet = .license }

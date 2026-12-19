@@ -111,6 +111,20 @@ final class LicenseStore: ObservableObject {
             accept(result, started: start)
         } catch { reject(error) }
     }
+    #if targetEnvironment(simulator)
+    // Only the disposable CI simulator runs this check. No keys or tokens are exported.
+    func verifySimulatorStorage() {
+        do {
+            let saved = try DeviceRecord.prepare()
+            try saved.save()
+            guard let record = try DeviceRecord.read(), record.device == saved.device,
+                  record.device.count == 64 else { throw ActivationError.storage }
+            let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            try Data("ok".utf8).write(to: cache.appendingPathComponent("qc-keychain-ok"), options: .atomic)
+        } catch { reject(error) }
+    }
+    #endif
+
     func forget() {
         guard !checking else { return }
         do {
