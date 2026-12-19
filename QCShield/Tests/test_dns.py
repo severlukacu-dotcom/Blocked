@@ -22,12 +22,8 @@ ptr, size, string = c.c_void_p, c.c_size_t, c.c_char_p
 dns.qc_parse.argtypes = [string, size, ptr]
 dns.qc_hostname.argtypes = [ptr]
 dns.qc_hostname.restype = string
-dns.qc_matches.argtypes = [string, string, c.c_int]
-dns.qc_belongs.argtypes = [string, string]
-dns.qc_reply.argtypes = [string, size, c.c_uint, string, size, ptr, size]
+dns.qc_reply.argtypes = [string, size, c.c_uint, ptr, size]
 dns.qc_reply.restype = size
-dns.qc_clean_query.argtypes = [string, size, ptr, size]
-dns.qc_clean_query.restype = size
 
 def datagram(host, kind=1, edns=False):
     wire = b"".join(bytes([len(x)]) + x.encode() for x in host.split(".")) + b"\0"
@@ -50,9 +46,9 @@ def parse(packet):
     if dns.qc_parse(packet, len(packet), info):
         return dns.qc_hostname(info)
 
-def reply(packet, answer=None, limit=4096, rc=3):
+def reply(packet, limit=4096, rc=3):
     out = c.create_string_buffer(limit)
-    n = dns.qc_reply(packet, len(packet), rc, answer, len(answer or b""), out, limit)
+    n = dns.qc_reply(packet, len(packet), rc, out, limit)
     return out.raw[:n]
 
 class PacketTests(unittest.TestCase):
@@ -74,15 +70,10 @@ class PacketTests(unittest.TestCase):
         for host in DOMAINS:
             rule = host.encode()
             self.assertEqual(parse(datagram(host.upper())), rule)
-            self.assertTrue(dns.qc_matches(rule, rule, 0))
-            self.assertFalse(dns.qc_matches(b"x." + rule, rule, 0))
-            self.assertTrue(dns.qc_matches(b"x." + rule, rule, 1))
-            self.assertFalse(dns.qc_matches(b"x" + rule, rule, 1))
-            self.assertFalse(dns.qc_matches(rule + b".example", rule, 1))
 
     def test_block_A_AAAA_HTTPS(self):
-        for name in DOMAINS:
-            for kind in [1, 28, 65]:
+        for name in DOMAINS + ["node." + z for z in DOMAINS] + ["a.b." + z for z in DOMAINS]:
+            for kind in [1, 28, 64, 65]:
                 p = datagram(name, kind, edns=True)
                 a = reply(p)
                 self.assertEqual(struct.unpack("!H", a[2:4])[0], len(a))
@@ -93,21 +84,14 @@ class PacketTests(unittest.TestCase):
                 self.assertEqual(a[28:40], struct.pack("!6H",4711,0x8183,1,0,0,0))
                 self.assertEqual(a[40:], p[40:-11])
                 self.assertFalse(reply(p, limit=len(a)-1))
-                self.assertEqual(reply(p, rc=2)[31], 0x82)
+                self.assertEqual(reply(p, rc=5)[31], 0x85)
 
-    def test_clean_forward_and_validate(self):
-        p = datagram("www.icloud.com", edns=True)
-        buf = c.create_string_buffer(512)
-        n = dns.qc_clean_query(p, len(p), buf, 512)
-        self.assertEqual(buf.raw[:n], b"\0\0" + datagram("www.icloud.com")[30:])
-        answer = b"\0\0\x81\x80" + buf.raw[4:n]
-        self.assertEqual(reply(p, answer)[28:], p[28:30] + answer[2:])
-        self.assertFalse(reply(p, answer.replace(b"www", b"aaa")))
-        self.assertFalse(reply(p, b"\0\x01" + answer[2:]))
-        self.assertFalse(reply(p, answer[:-4]+b"\0\x1c\0\1"))
-        self.assertFalse(reply(p, answer[:12]))
-        self.assertFalse(reply(p, buf.raw[:n]))
-        self.assertFalse(dns.qc_clean_query(p, len(p), buf, 8))
+    def test_no_external_dns_fallback(self):
+        source = (ROOT / 'Tunnel/PacketTunnelProvider.swift').read_text()
+        self.assertIn('dns.matchDomains = policy.routes', source)
+        self.assertNotIn('URLSession', source)
+        self.assertNotIn('cloudflare-dns', source)
+        self.assertIn('filter.answer(', source)
 
     def test_reject_bad_packets(self):
         p = datagram("appleid.apple.com")

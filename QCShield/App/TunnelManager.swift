@@ -1,5 +1,6 @@
 import SwiftUI
 import NetworkExtension
+import Darwin
 
 @MainActor
 final class TunnelManager: ObservableObject {
@@ -8,6 +9,11 @@ final class TunnelManager: ObservableObject {
     @Published private(set) var loaded = false
     @Published private(set) var installed = false
     @Published var message: String?
+    @Published private(set) var counts: DNSStats?
+    @Published private(set) var needsRestart = false
+    @Published private(set) var testing = false
+    @Published private(set) var testResult: String?
+    private var testID: UUID?
     private var current: NETunnelProviderManager?
     private var extensionID: String { (Bundle.main.bundleIdentifier ?? "") + ".Tunnel" }
 
@@ -21,7 +27,12 @@ final class TunnelManager: ObservableObject {
         if busy { return "Đang cập nhật…" }
         if !loaded { return "Chưa đọc cấu hình" }
         switch status {
-        case .connected: return "Đang lọc DNS"
+        case .connected:
+            if needsRestart { return "Cấu hình cũ · Tắt rồi bật lại" }
+            guard let counts = counts else { return "VPN đã bật · Chưa đọc được bộ đếm" }
+            if counts.writeErrors > 0 { return "Có lỗi phản hồi DNS · Xem thông tin" }
+            if counts.blocked == 0 { return "VPN đã bật · Chưa ghi nhận truy vấn bị chặn" }
+            return "Đã chặn \(counts.blocked) truy vấn DNS"
         case .connecting, .reasserting: return "Đang kết nối…"
         case .disconnecting: return "Đang tắt…"
         default: return "Bộ lọc đang tắt"
@@ -30,12 +41,98 @@ final class TunnelManager: ObservableObject {
 
     func updateStatus() {
         status = current?.connection.status ?? .invalid
+        let proto = current?.protocolConfiguration as? NETunnelProviderProtocol
+        needsRestart = canStop && !Policy.isCurrent(proto?.providerConfiguration)
+        if status != .connected || needsRestart {
+            counts = nil
+            testID = nil
+            testing = false
+            testResult = nil
+        } else {
+            updateCounts()
+        }
     }
 
     private func fetch() async throws -> NETunnelProviderManager? {
         let list = try await NETunnelProviderManager.loadAllFromPreferences()
-        return list.first {
+        let own = list.filter {
             ($0.protocolConfiguration as? NETunnelProviderProtocol)?.providerBundleIdentifier == extensionID
+        }
+        return own.first { [.connected, .connecting, .reasserting].contains($0.connection.status) } ?? own.first
+    }
+
+    private func request(_ data: Data, completion: @escaping (DNSStats?) -> Void) {
+        guard status == .connected, !needsRestart,
+              let session = current?.connection as? NETunnelProviderSession else {
+            completion(nil)
+            return
+        }
+        do {
+            try session.sendProviderMessage(data) { [weak self, weak session] reply in
+                Task { @MainActor in
+                    guard let self = self, let session = session,
+                          session === self.current?.connection, self.status == .connected else { return }
+                    let snapshot = reply.flatMap { try? JSONDecoder().decode(DNSStats.self, from: $0) }
+                    self.counts = snapshot
+                    completion(snapshot)
+                }
+            }
+        } catch {
+            counts = nil
+            completion(nil)
+        }
+    }
+
+    func updateCounts() {
+        guard status == .connected, !needsRestart, !testing else { return }
+        request(DNSStats.snapshot) { _ in }
+    }
+
+    private func finishTest(_ id: UUID, _ result: String) {
+        guard testID == id else { return }
+        testResult = result
+        testID = nil
+        testing = false
+    }
+
+    func checkDNS() {
+        guard status == .connected, !needsRestart, !testing else { return }
+        let id = UUID()
+        testID = id
+        testing = true
+        testResult = nil
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 10_000_000_000)
+            self?.finishTest(id, "Kiểm tra quá thời gian. Thử tắt rồi bật lại trong QCShield.")
+        }
+        request(DNSStats.beginTest) { [weak self] snapshot in
+            guard let self = self, self.testID == id else { return }
+            guard let name = snapshot?.testName else {
+                self.finishTest(id, "Chưa liên lạc được với tiện ích VPN. Hãy tắt rồi bật lại trong QCShield.")
+                return
+            }
+            // Ask the iOS resolver, without opening a connection. A DNS error
+            // alone cannot prove the tunnel handled this unique query.
+            Task {
+                let result = await Task.detached(priority: .userInitiated) {
+                    var list: UnsafeMutablePointer<addrinfo>?
+                    let code = getaddrinfo(name + ".", nil, nil, &list)
+                    if let list = list { freeaddrinfo(list) }
+                    return code
+                }.value
+                guard self.testID == id else { return }
+                self.request(DNSStats.snapshot) { [weak self] after in
+                    guard let self = self else { return }
+                    let received = after?.testName == name && after?.testAnswered == true
+                    if received && result == EAI_NONAME {
+                        self.finishTest(id, "Đã chặn truy vấn thử qua DNS của iOS. Một số dịch vụ vẫn có thể dùng kết nối đã mở hoặc đường mạng khác.")
+                    } else if !received {
+                        self.finishTest(id, "Tiện ích chưa xác nhận chặn truy vấn thử. Tắt rồi bật lại trong QCShield và kiểm tra cấu hình DNS hoặc VPN khác.")
+                    } else {
+                        self.finishTest(id, "Tiện ích đã trả lời nhưng iOS chưa xác nhận kết quả chặn. Hãy kiểm tra DNS riêng và thử lại.")
+                    }
+                }
+            }
         }
     }
 

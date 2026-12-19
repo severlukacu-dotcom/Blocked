@@ -2,21 +2,11 @@ import Foundation
 import NetworkExtension
 import Darwin
 
-private final class NoRedirects: NSObject, URLSessionTaskDelegate {
-    func urlSession(_ session: URLSession, task: URLSessionTask,
-                    willPerformHTTPRedirection response: HTTPURLResponse,
-                    newRequest request: URLRequest,
-                    completionHandler: @escaping (URLRequest?) -> Void) {
-        completionHandler(nil)
-    }
-}
-
 final class PacketTunnelProvider: NEPacketTunnelProvider {
-    // Serialise state, including outstanding DoH callbacks and tunnel shutdown.
     private let queue = DispatchQueue(label: "QCShield.DNS")
-    private var session: URLSession?
     private var generation = 0
-    private var pending = 0
+    private var filter: DNSFilter?
+    private var stats = DNSStats()
 
     override func startTunnel(options: [String: NSObject]?,
                               completionHandler: @escaping (Error?) -> Void) {
@@ -33,20 +23,16 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         settings.ipv4Settings = ip
         settings.mtu = 4096
         let dns = NEDNSSettings(servers: [address])
-        dns.matchDomains = policy.zones
+        dns.matchDomains = policy.routes
         dns.matchDomainsNoSearch = true
         settings.dnsSettings = dns
         setTunnelNetworkSettings(settings) { error in
             if let error = error { completionHandler(error); return }
             self.queue.async {
-                let config = URLSessionConfiguration.ephemeral
-                config.timeoutIntervalForRequest = 4
-                config.timeoutIntervalForResource = 6
-                config.httpShouldSetCookies = false
-                config.urlCache = nil
-                self.session = URLSession(configuration: config, delegate: NoRedirects(), delegateQueue: nil)
                 self.generation += 1
-                self.read(policy, self.generation)
+                self.filter = DNSFilter(policy: policy)
+                self.stats = DNSStats()
+                self.read(self.generation)
                 completionHandler(nil)
             }
         }
@@ -56,78 +42,38 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                              completionHandler: @escaping () -> Void) {
         queue.async {
             self.generation += 1
-            self.session?.invalidateAndCancel()
-            self.session = nil
-            self.pending = 0
+            self.filter = nil
+            self.stats = DNSStats()
             completionHandler()
         }
     }
 
-    private func read(_ policy: Policy, _ token: Int) {
+    override func handleAppMessage(_ messageData: Data,
+                                   completionHandler: ((Data?) -> Void)? = nil) {
+        queue.async {
+            guard let filter = self.filter else { completionHandler?(nil); return }
+            if messageData == DNSStats.beginTest {
+                self.stats.beginTest(in: filter.policy)
+            } else if messageData != DNSStats.snapshot {
+                completionHandler?(nil)
+                return
+            }
+            completionHandler?(try? JSONEncoder().encode(self.stats))
+        }
+    }
+
+    private func read(_ token: Int) {
         packetFlow.readPackets { [weak self] packets, families in
             guard let self = self else { return }
             self.queue.async {
-                guard self.generation == token else { return }
+                guard self.generation == token, let filter = self.filter else { return }
                 for (packet, family) in zip(packets, families) where family.int32Value == AF_INET {
-                    self.handle([UInt8](packet), policy, token)
+                    guard let result = filter.answer([UInt8](packet)) else { continue }
+                    let written = self.packetFlow.writePackets([result.packet], withProtocols: [family])
+                    self.stats.record(host: result.host, blocked: result.blocked, written: written)
                 }
-                self.read(policy, token)
+                self.read(token)
             }
         }
-    }
-
-    private func handle(_ packet: [UInt8], _ policy: Policy, _ token: Int) {
-        var q = QCQuestion()
-        guard qc_parse(packet, packet.count, &q) != 0 else { return }
-        let name = String(cString: qc_hostname(&q))
-        if policy.zones.contains(where: { qc_matches(name, $0, 0) != 0 }) {
-            reply(packet, rcode: 3) // NXDOMAIN, answered on device
-            return
-        }
-        // iOS routes by suffix. Only a more specific, unblocked child may
-        // reach Cloudflare. Never turn this into a general DNS forwarder.
-        guard policy.zones.contains(where: { qc_belongs(name, $0) != 0 }),
-              let session = session, pending < 32 else {
-            reply(packet, rcode: 2)
-            return
-        }
-        var query = [UInt8](repeating: 0, count: 512)
-        let capacity = query.count
-        let size = qc_clean_query(packet, packet.count, &query, capacity)
-        guard size > 0 else { return }
-        var request = URLRequest(url: URL(string: "https://cloudflare-dns.com/dns-query")!)
-        request.httpMethod = "POST"
-        request.httpBody = Data(query.prefix(size))
-        request.setValue("application/dns-message", forHTTPHeaderField: "Content-Type")
-        request.setValue("application/dns-message", forHTTPHeaderField: "Accept")
-        pending += 1
-        session.dataTask(with: request) { [weak self] data, response, error in
-            guard let self = self else { return }
-            self.queue.async {
-                guard self.generation == token else { return }
-                self.pending -= 1
-                guard error == nil, let http = response as? HTTPURLResponse, http.statusCode == 200,
-                      http.mimeType == "application/dns-message",
-                      let data = data, (17...4068).contains(data.count) else {
-                    self.reply(packet, rcode: 2)
-                    return
-                }
-                self.reply(packet, rcode: 2, answer: [UInt8](data))
-            }
-        }.resume()
-    }
-
-    private func reply(_ packet: [UInt8], rcode: UInt32, answer: [UInt8]? = nil) {
-        var result = [UInt8](repeating: 0, count: 4096)
-        let capacity = result.count
-        var length = 0
-        if let answer = answer {
-            length = qc_reply(packet, packet.count, rcode, answer, answer.count, &result, capacity)
-        }
-        if length == 0 {
-            length = qc_reply(packet, packet.count, rcode, nil, 0, &result, capacity)
-        }
-        guard length > 0 else { return }
-        packetFlow.writePackets([Data(result.prefix(length))], withProtocols: [NSNumber(value: AF_INET)])
     }
 }

@@ -66,43 +66,14 @@ int qc_parse(const uint8_t *p, size_t n, QCQuestion *q) {
 
 const char *qc_hostname(const QCQuestion *q) { return q->name; }
 
-int qc_belongs(const char *host, const char *zone) {
-    if (!host || !zone || !*zone) return 0;
-    const size_t h = strlen(host), z = strlen(zone);
-    return h >= z && (h == z || host[h-z-1] == '.') && !strcmp(host+h-z, zone);
-}
-int qc_matches(const char *host, const char *rule, int include_children) {
-    return qc_belongs(host, rule) && (include_children || !strcmp(host, rule));
-}
-
-// Forward only the question, without the transaction ID, EDNS options or
-// additional records. The HTTP exchange associates an answer with its query.
-size_t qc_clean_query(const uint8_t *p, size_t n, uint8_t *out, size_t cap) {
-    QCQuestion q;
-    if (!out || !qc_parse(p, n, &q)) return 0;
-    size_t len = q.question_end - q.dns_start;
-    if (len > cap) return 0;
-    memset(out, 0, 12);
-    out[2] = 1;
-    out[5] = 1;
-    memcpy(out + 12, p + q.dns_start + 12, len - 12);
-    return len;
-}
-
-// answer == NULL generates a local negative answer. A DoH answer must echo
-// the question, type, class and upstream ID before it can be reinjected.
+// Rebuild only the question in a negative reply. Never copy additional
+// records from the request, including EDNS options.
 size_t qc_reply(const uint8_t *p, size_t n, unsigned int rcode,
-                const uint8_t *answer, size_t an, uint8_t *out, size_t cap) {
-    QCQuestion q, remote;
-    if (!out || !qc_parse(p, n, &q) || rcode > 15) return 0;
+                uint8_t *out, size_t cap) {
+    QCQuestion q;
+    if (!out || !qc_parse(p, n, &q) || (rcode != 3 && rcode != 5)) return 0;
     const uint8_t *request = p + q.dns_start;
-    const size_t qlen = q.question_end - q.dns_start;
-    if (answer) {
-        if (an > 65507 || an < 17 || !(answer[2] & 0x80) || get16(answer) ||
-            !question(answer, an, &remote) || strcmp(remote.name, q.name) ||
-            memcmp(answer + remote.question_end - 4, request + qlen - 4, 4)) return 0;
-    }
-    const size_t len = answer ? an : qlen;
+    const size_t len = q.question_end - q.dns_start;
     const size_t total = len + 28;
     if (cap < total) return 0;
     memset(out, 0, 28);
@@ -117,15 +88,10 @@ size_t qc_reply(const uint8_t *p, size_t n, unsigned int rcode,
     put16(udp, 53);
     memcpy(udp + 2, p + q.dns_start - 8, 2);
     put16(udp + 4, (uint16_t)(len + 8));
-    if (answer) {
-        memcpy(dns, answer, len);
-        memcpy(dns, request, 2);
-    } else {
-        memcpy(dns, request, qlen);
-        dns[2] = 0x80 | (request[2] & 1);
-        dns[3] = (uint8_t)(0x80 | (request[3] & 0x10) | rcode);
-        memset(dns + 6, 0, 6);
-    }
+    memcpy(dns, request, len);
+    dns[2] = 0x80 | (request[2] & 1);
+    dns[3] = (uint8_t)(0x80 | (request[3] & 0x10) | rcode);
+    memset(dns + 6, 0, 6);
     uint32_t sum = add_words((uint32_t)(17 + len + 8), out + 12, 8);
     uint16_t check = finish(add_words(sum, udp, len + 8));
     put16(udp + 6, check ? check : 0xffff);
