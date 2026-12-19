@@ -1,0 +1,398 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+		AE0000000000000000000065 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = QCShieldApp.swift;
+			sourceTree = "<group>";
+		};
+		AE0000000000000000000066 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = TunnelManager.swift;
+			sourceTree = "<group>";
+		};
+		AE0000000000000000000067 = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.xml;
+			path = Info.plist;
+			sourceTree = "<group>";
+		};
+		AE0000000000000000000068 = {
+			isa = PBXFileReference;
+			lastKnownFileType = folder.assetcatalog;
+			path = Assets.xcassets;
+			sourceTree = "<group>";
+		};
+		AE000000000000000000000A = {
+			isa = PBXGroup;
+			children = (AE0000000000000000000065, AE0000000000000000000066, AE0000000000000000000067, AE0000000000000000000068, );
+			path = App;
+			sourceTree = "<group>";
+		};
+		AE000000000000000000006F = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = PacketTunnelProvider.swift;
+			sourceTree = "<group>";
+		};
+		AE0000000000000000000070 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.c.c;
+			path = DNSPacket.c;
+			sourceTree = "<group>";
+		};
+		AE0000000000000000000071 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.c.h;
+			path = DNSPacket.h;
+			sourceTree = "<group>";
+		};
+		AE0000000000000000000072 = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.xml;
+			path = Info.plist;
+			sourceTree = "<group>";
+		};
+		AE000000000000000000000B = {
+			isa = PBXGroup;
+			children = (AE000000000000000000006F, AE0000000000000000000070, AE0000000000000000000071, AE0000000000000000000072, );
+			path = Tunnel;
+			sourceTree = "<group>";
+		};
+		AE0000000000000000000079 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = Policy.swift;
+			sourceTree = "<group>";
+		};
+		AE000000000000000000007A = {
+			isa = PBXFileReference;
+			lastKnownFileType = text;
+			path = domains.txt;
+			sourceTree = "<group>";
+		};
+		AE000000000000000000007B = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.entitlements;
+			path = QCShield.entitlements;
+			sourceTree = "<group>";
+		};
+		AE000000000000000000000C = {
+			isa = PBXGroup;
+			children = (AE0000000000000000000079, AE000000000000000000007A, AE000000000000000000007B, );
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		AE0000000000000000000083 = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = QCShield.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		AE0000000000000000000084 = {
+			isa = PBXFileReference;
+			explicitFileType = "wrapper.app-extension";
+			includeInIndex = 0;
+			path = Tunnel.appex;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		AE000000000000000000000D = {
+			isa = PBXGroup;
+			children = (AE0000000000000000000083, AE0000000000000000000084, );
+			name = Products;
+			sourceTree = "<group>";
+		};
+		AE000000000000000000000E = {
+			isa = PBXGroup;
+			children = (AE000000000000000000000A, AE000000000000000000000B, AE000000000000000000000C, AE000000000000000000000D, );
+			sourceTree = "<group>";
+		};
+		AE00000000000000000000C9 = {
+			isa = PBXBuildFile;
+			fileRef = AE0000000000000000000065;
+		};
+		AE00000000000000000000CA = {
+			isa = PBXBuildFile;
+			fileRef = AE0000000000000000000066;
+		};
+		AE00000000000000000000CB = {
+			isa = PBXBuildFile;
+			fileRef = AE0000000000000000000079;
+		};
+		AE0000000000000000000014 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (AE00000000000000000000C9, AE00000000000000000000CA, AE00000000000000000000CB, );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AE0000000000000000000015 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AE00000000000000000000CC = {
+			isa = PBXBuildFile;
+			fileRef = AE000000000000000000007A;
+		};
+		AE00000000000000000000CD = {
+			isa = PBXBuildFile;
+			fileRef = AE0000000000000000000068;
+		};
+		AE0000000000000000000016 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (AE00000000000000000000CC, AE00000000000000000000CD, );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AE00000000000000000000CE = {
+			isa = PBXBuildFile;
+			fileRef = AE0000000000000000000084;
+			settings = {
+				ATTRIBUTES = (RemoveHeadersOnCopy, );
+			};
+		};
+		AE0000000000000000000017 = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (AE00000000000000000000CE, );
+			runOnlyForDeploymentPostprocessing = 0;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			name = "Embed App Extensions";
+		};
+		AE000000000000000000012D = {
+			isa = PBXBuildFile;
+			fileRef = AE000000000000000000006F;
+		};
+		AE000000000000000000012E = {
+			isa = PBXBuildFile;
+			fileRef = AE0000000000000000000070;
+		};
+		AE000000000000000000012F = {
+			isa = PBXBuildFile;
+			fileRef = AE0000000000000000000079;
+		};
+		AE000000000000000000001E = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (AE000000000000000000012D, AE000000000000000000012E, AE000000000000000000012F, );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AE000000000000000000001F = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AE0000000000000000000130 = {
+			isa = PBXBuildFile;
+			fileRef = AE000000000000000000007A;
+		};
+		AE0000000000000000000020 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (AE0000000000000000000130, );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AE0000000000000000000028 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AE0000000000000000000001;
+			proxyType = 1;
+			remoteGlobalIDString = AE0000000000000000000003;
+			remoteInfo = Tunnel;
+		};
+		AE0000000000000000000029 = {
+			isa = PBXTargetDependency;
+			target = AE0000000000000000000003;
+			targetProxy = AE0000000000000000000028;
+		};
+		AE0000000000000000000033 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				SDKROOT = iphoneos;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				SWIFT_VERSION = 5.0;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				GCC_C_LANGUAGE_STANDARD = c11;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 1.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				CODE_SIGN_STYLE = Automatic;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				QC_BUNDLE_ID = com.quocchien.QCShield;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				GCC_OPTIMIZATION_LEVEL = 0;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ONLY_ACTIVE_ARCH = YES;
+			};
+			name = Debug;
+		};
+		AE0000000000000000000034 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				SDKROOT = iphoneos;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				SWIFT_VERSION = 5.0;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				GCC_C_LANGUAGE_STANDARD = c11;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 1.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				CODE_SIGN_STYLE = Automatic;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				QC_BUNDLE_ID = com.quocchien.QCShield;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				GCC_OPTIMIZATION_LEVEL = s;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ONLY_ACTIVE_ARCH = NO;
+			};
+			name = Release;
+		};
+		AE0000000000000000000032 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (AE0000000000000000000033, AE0000000000000000000034, );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AE000000000000000000003D = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "Shared/QCShield.entitlements";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				GENERATE_INFOPLIST_FILE = NO;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", );
+				INFOPLIST_FILE = "App/Info.plist";
+				PRODUCT_BUNDLE_IDENTIFIER = "$(QC_BUNDLE_ID)";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+			};
+			name = Debug;
+		};
+		AE000000000000000000003E = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "Shared/QCShield.entitlements";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				GENERATE_INFOPLIST_FILE = NO;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", );
+				INFOPLIST_FILE = "App/Info.plist";
+				PRODUCT_BUNDLE_IDENTIFIER = "$(QC_BUNDLE_ID)";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+			};
+			name = Release;
+		};
+		AE000000000000000000003C = {
+			isa = XCConfigurationList;
+			buildConfigurations = (AE000000000000000000003D, AE000000000000000000003E, );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AE0000000000000000000047 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "Shared/QCShield.entitlements";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				GENERATE_INFOPLIST_FILE = NO;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks", );
+				INFOPLIST_FILE = "Tunnel/Info.plist";
+				PRODUCT_BUNDLE_IDENTIFIER = "$(QC_BUNDLE_ID).Tunnel";
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = "Tunnel/DNSPacket.h";
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		AE0000000000000000000048 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "Shared/QCShield.entitlements";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				GENERATE_INFOPLIST_FILE = NO;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks", );
+				INFOPLIST_FILE = "Tunnel/Info.plist";
+				PRODUCT_BUNDLE_IDENTIFIER = "$(QC_BUNDLE_ID).Tunnel";
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = "Tunnel/DNSPacket.h";
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+		AE0000000000000000000046 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (AE0000000000000000000047, AE0000000000000000000048, );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AE0000000000000000000002 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AE000000000000000000003C;
+			buildPhases = (AE0000000000000000000014, AE0000000000000000000015, AE0000000000000000000016, AE0000000000000000000017, );
+			buildRules = ();
+			dependencies = (AE0000000000000000000029, );
+			name = QCShield;
+			productName = QCShield;
+			productReference = AE0000000000000000000083;
+			productType = "com.apple.product-type.application";
+		};
+		AE0000000000000000000003 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AE0000000000000000000046;
+			buildPhases = (AE000000000000000000001E, AE000000000000000000001F, AE0000000000000000000020, );
+			buildRules = ();
+			dependencies = ();
+			name = Tunnel;
+			productName = Tunnel;
+			productReference = AE0000000000000000000084;
+			productType = "com.apple.product-type.app-extension";
+		};
+		AE0000000000000000000001 = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					AE0000000000000000000002 = {
+						CreatedOnToolsVersion = 16.0;
+						SystemCapabilities = {
+							com.apple.NetworkExtensions = {
+								enabled = 1;
+							};
+						};
+					};
+					AE0000000000000000000003 = {
+						CreatedOnToolsVersion = 16.0;
+						SystemCapabilities = {
+							com.apple.NetworkExtensions = {
+								enabled = 1;
+							};
+						};
+					};
+				};
+			};
+			buildConfigurationList = AE0000000000000000000032;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = vi;
+			hasScannedForEncodings = 0;
+			knownRegions = (vi, en, Base, );
+			mainGroup = AE000000000000000000000E;
+			productRefGroup = AE000000000000000000000D;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (AE0000000000000000000002, AE0000000000000000000003, );
+		};
+	};
+	rootObject = AE0000000000000000000001;
+}

@@ -1,0 +1,17 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+bundle_id="${QC_BUNDLE_ID:-com.quocchien.QCShield}"
+if ! [[ "$bundle_id" =~ ^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$ ]]; then
+  echo 'QC_BUNDLE_ID must be a reverse-DNS identifier' >&2
+  exit 1
+fi
+plutil -lint QCShield.xcodeproj/project.pbxproj App/Info.plist Tunnel/Info.plist Shared/QCShield.entitlements
+xcodebuild -project QCShield.xcodeproj -scheme QCShield -configuration Release \
+  -destination 'generic/platform=iOS' -derivedDataPath "$PWD/build/DerivedData" \
+  QC_BUNDLE_ID="$bundle_id" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+  CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER:-1}" build
+mkdir -p build
+rm -rf build/Payload build/output
+mkdir -p build/Payload
+ditto build/DerivedData/Build/Products/Release-iphoneos/QCShield.app build/Payload/QCShield.app

@@ -1,0 +1,11 @@
+push.apple.com
+api.push.apple.com
+api.development.push.apple.com
+fmipmobile.icloud.com
+fmip.icloud.com
+gs.apple.com
+identity.apple.com
+setup.icloud.com
+appleid.apple.com
+ax.init.itunes.apple.com
+icloud.com
