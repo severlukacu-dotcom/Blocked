@@ -74,9 +74,14 @@ struct GroupCard: View {
                 })).labelsHidden().accessibilityLabel("Chọn nhóm \(group.name)")
                 Menu {
                     Button { edit(.domains(group, nil)) } label: { Label("Thêm tên miền", systemImage: "plus") }
+                    if !group.entries.isEmpty {
+                        Button { edit(.batch(group)) } label: {
+                            Label("Chọn nhiều tên miền", systemImage: "checklist")
+                        }
+                    }
                     Button { edit(.group(group)) } label: { Label("Sửa nhóm", systemImage: "pencil") }
-                    Button { selectAll(true) } label: { Label("Chọn tất cả", systemImage: "checkmark.circle") }
-                    Button { selectAll(false) } label: { Label("Bỏ chọn tất cả", systemImage: "circle") }
+                    Button { selectAll(true) } label: { Label("Bật mọi tên miền", systemImage: "checkmark.circle") }
+                    Button { selectAll(false) } label: { Label("Tắt mọi tên miền", systemImage: "circle") }
                     Button(role: .destructive, action: deleteGroup) { Label("Xóa nhóm", systemImage: "trash") }
                 } label: {
                     Image(systemName: "ellipsis.circle").font(.title3).frame(width: 34, height: 44)

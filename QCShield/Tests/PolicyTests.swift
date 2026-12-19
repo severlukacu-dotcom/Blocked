@@ -24,6 +24,7 @@ enum PolicyTests {
             .split(whereSeparator: { $0.isNewline }).map(String.init)
         var book = RuleBook.defaults(file: file)
         precondition(book.groups.count == 1 && book.active == names.sorted() && names.count == 11)
+        try testPersonalTools(book)
         let preset = book.builtIn!
         precondition(preset.name == "Block My iPhone" && preset.visibleEntries.isEmpty)
         precondition(book.personal.isEmpty && book.addTarget == nil && preset.matches("my iphone"))

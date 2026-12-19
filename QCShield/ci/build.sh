@@ -10,7 +10,7 @@ plutil -lint QCShield.xcodeproj/project.pbxproj App/Info.plist Tunnel/Info.plist
 mkdir -p build
 xcrun clang -std=c11 -Wall -Wextra -Werror -c Tunnel/DNSPacket.c -o build/packet.o
 xcrun swiftc -import-objc-header Tunnel/DNSPacket.h Shared/Rules.swift Shared/Policy.swift Tunnel/DNSFilter.swift \
-  Tests/PolicyTests.swift build/packet.o -o build/check-policy
+  App/PersonalRules.swift Tests/PersonalTests.swift Tests/PolicyTests.swift build/packet.o -o build/check-policy
 ./build/check-policy
 xcodebuild -project QCShield.xcodeproj -scheme QCShield -configuration Release \
   -destination 'generic/platform=iOS' -derivedDataPath "$PWD/build/DerivedData" \

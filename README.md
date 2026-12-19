@@ -2,7 +2,7 @@
 
 [![Build QCShield IPA](https://github.com/severlukacu-dotcom/Blocked/actions/workflows/qcshield.yml/badge.svg)](https://github.com/severlukacu-dotcom/Blocked/actions/workflows/qcshield.yml)
 
-QCShield dùng VPN cục bộ để lọc một nhóm truy vấn DNS trên iPhone và iPad chạy iOS/iPadOS 16 trở lên. Ứng dụng có giao diện tiếng Việt. Bản 1.5 tách nhóm có sẵn khỏi các nhóm cá nhân. Ứng dụng không còn hẹn giờ tự tắt. Bộ lọc mặc định tắt và không tự kết nối.
+QCShield dùng VPN cục bộ để lọc một nhóm truy vấn DNS trên iPhone và iPad chạy iOS/iPadOS 16 trở lên. Ứng dụng có giao diện tiếng Việt. Bản 1.6 thêm sao lưu, khôi phục, hoàn tác và thao tác với nhiều tên miền trong các nhóm cá nhân. Ứng dụng không còn hẹn giờ tự tắt. Bộ lọc mặc định tắt và không tự kết nối.
 
 **Cân nhắc trước khi bật.** Thông báo đẩy, ứng dụng Tìm, đăng nhập Tài khoản Apple, đồng bộ iCloud, Chuyển tiếp bảo mật, thiết lập hoặc cập nhật thiết bị có thể bị gián đoạn. Tránh thử trên thiết bị đang cần nhận thông báo quan trọng. VPN khác có thể bị ngắt khi bật QCShield.
 
@@ -24,6 +24,15 @@ Cách thử trên thiết bị cá nhân bằng Xcode là mở [QCShield.xcodepr
 6. Mở biểu tượng điều chỉnh ở góc trên bên phải để **Kiểm tra DNS**, xem tổng phản hồi chặn hoặc gỡ cấu hình VPN sau khi tắt. Kiểm tra DNS dùng tên miền con ngẫu nhiên thuộc danh sách đang áp dụng. Nếu truy vấn đi ngoài VPN, máy chủ DNS của mạng có thể nhận tên thử.
 
 Danh sách nhóm và lựa chọn được lưu trong thư mục ứng dụng trên thiết bị. Chỉ các tên miền đang chọn được chuyển vào cấu hình VPN. Thao tác gỡ cấu hình VPN không xóa các nhóm. Nâng cấp từ 1.2 hoặc 1.3 có thể cần tắt rồi bật lại VPN trong QCShield.
+
+## Quản lý nhóm cá nhân trong bản 1.6
+
+- **Chọn nhiều tên miền**. Nhấn **…** cạnh tên nhóm riêng rồi chọn **Chọn nhiều tên miền**. Tìm kiếm nếu cần và đánh dấu các dòng để chuyển, sao chép hoặc xóa. Dấu chọn trong màn hình này chỉ dùng cho thao tác đang làm. Khi lọc, nút **Chọn kết quả** thêm các mục đang hiển thị vào lựa chọn. Nút **Bỏ chọn** phía trên xóa toàn bộ lựa chọn.
+- **Chuyển và sao chép**. Chọn nhóm đích hoặc tạo nhóm mới. Mục trùng ở nhóm đích được bỏ qua và vẫn nằm tại nhóm nguồn. Mỗi tên miền giữ trạng thái bật tắt riêng. Nhóm mới có trạng thái giống nhóm nguồn. Nếu chuyển sang nhóm đã có, trạng thái của nhóm đích quyết định quy tắc có hiệu lực hay không.
+- **Hoàn tác**. Dùng nút hoàn tác ngay sau khi xóa hoặc mũi tên ở góc trên màn hình chính. Có thể lần lượt lùi 10 thay đổi gần nhất của các nhóm cá nhân, kể cả khôi phục. Lịch sử chỉ nằm trong bộ nhớ và mất khi tiến trình ứng dụng kết thúc. Công tắc **Block My iPhone** và cấu hình VPN đã áp dụng giữ nguyên.
+- **Sao lưu**. Vào **Công cụ → Sao lưu và khôi phục → Lưu bản sao vào Tệp**. Tệp JSON chứa tên, biểu tượng, tên miền và trạng thái của các nhóm cá nhân. Nhóm mặc định, dữ liệu VPN và lịch sử hoàn tác được loại khỏi bản sao. Tệp không mã hóa, hãy lưu tại nơi riêng tư. Giới hạn mỗi tệp là 4 MiB và 1.000 nhóm.
+- **Khôi phục từ Tệp**. Chọn tệp JSON của QCShield và mở từng nhóm để xem trước. **Gộp danh sách** thêm nhóm và tên miền còn thiếu, giữ trạng thái hiện tại của các mục trùng trong nhóm cùng tên. **Thay thế** cần xác nhận và chỉ thay toàn bộ nhóm cá nhân. Tệp không hợp lệ bị từ chối trước khi lưu.
+- Khi VPN đang chạy, kiểm tra lại các nhóm rồi nhấn **Áp dụng thay đổi** nếu xuất hiện. Cài đè từ 1.5 giữ nguyên định dạng dữ liệu nhóm trên máy.
 
 ## Nâng cấp từ 1.4
 
@@ -84,7 +93,7 @@ bash QCShield/ci/build.sh
 bash QCShield/ci/package.sh
 ```
 
-GitHub Actions cũng thử mở màn hình chính trên trình giả lập iPhone, chụp giao diện sáng và tối trong artifact **QCShield-Preview** khi có trình giả lập phù hợp. Bước này không kiểm tra kết nối VPN thật.
+Quy trình cũng kiểm thử tệp sao lưu, gộp, thay thế, xử lý trùng, chọn nhiều và hoàn tác. GitHub Actions thử mở màn hình chính, chọn nhiều và sao lưu trên trình giả lập iPhone, chụp giao diện sáng và tối trong artifact **QCShield-Preview** khi có trình giả lập phù hợp. Bước này không kiểm tra kết nối VPN thật.
 
 Kết quả nằm trong `QCShield/build/output/`. Trên iPhone thử nghiệm, kiểm tra một tên có thể phân giải trước khi bật, so sánh với một tên không thuộc danh sách và thử lại sau khi tắt. Dùng trình phân giải của hệ thống. Thử cả Wi-Fi và mạng di động, chờ bộ nhớ đệm hết hạn khi cần.
 

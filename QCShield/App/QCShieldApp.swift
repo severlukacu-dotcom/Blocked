@@ -25,11 +25,15 @@ enum Palette {
 enum Editor: Identifiable {
     case group(BlockGroup?)
     case domains(BlockGroup?, DomainRule?)
+    case batch(BlockGroup)
+    case backup
     case tools
     var id: String {
         switch self {
         case .group(let g): return "g" + (g?.id.uuidString ?? "new")
         case .domains(let g, let d): return "d" + (g?.id.uuidString ?? "new") + (d?.id.uuidString ?? "add")
+        case .batch(let g): return "batch" + g.id.uuidString
+        case .backup: return "backup"
         case .tools: return "tools"
         }
     }
@@ -61,6 +65,14 @@ struct Dashboard: View {
                     switch editor {
                     case .group(let group): GroupEditor(store: store, group: group)
                     case .domains(let group, let rule): DomainEditor(store: store, group: group, rule: rule)
+                    case .batch(let group): BatchEditor(store: store, source: group)
+                    case .backup:
+                        NavigationStack {
+                            BackupView(store: store)
+                                .toolbar {
+                                    ToolbarItem(placement: .confirmationAction) { Button("Xong") { sheet = nil } }
+                                }
+                        }
                     case .tools: ToolsView(vpn: vpn, store: store)
                     }
                 }
@@ -80,7 +92,7 @@ struct Dashboard: View {
                          set: { if !$0 { deleting = nil } }), presenting: deleting) { group in
                     Button("Hủy", role: .cancel) {}
                     Button("Xóa nhóm", role: .destructive) {
-                        store.change { $0.removePersonal(group.id) }
+                        store.change(notice: "Đã xóa nhóm") { $0.removePersonal(group.id) }
                     }
                 } message: { group in
                     Text("Nhóm “\(group.name)” và \(group.entries.count) tên miền trong nhóm sẽ bị xóa khỏi thiết bị.")
@@ -88,7 +100,7 @@ struct Dashboard: View {
                 .alert("Xóa tên miền?", isPresented: $showRemove, presenting: removing) { pair in
                     Button("Hủy", role: .cancel) {}
                     Button("Xóa", role: .destructive) {
-                        store.update(pair.0) { $0.entries.removeAll { $0.id == pair.1.id } }
+                        store.update(pair.0, notice: "Đã xóa tên miền") { $0.entries.removeAll { $0.id == pair.1.id } }
                     }
                 } message: { pair in Text(pair.1.host) }
                 .alert("QCShield", isPresented: Binding(
@@ -100,7 +112,14 @@ struct Dashboard: View {
                 } message: { Text(store.failure ?? vpn.message ?? "") }
         }
         .tint(Palette.tint)
-        .task { await vpn.refresh() }
+        .task {
+            await vpn.refresh()
+            #if targetEnvironment(simulator)
+            let args = ProcessInfo.processInfo.arguments
+            if args.contains("-PreviewBatch"), let group = store.book.personal.first { sheet = .batch(group) }
+            if args.contains("-PreviewBackup") { sheet = .backup }
+            #endif
+        }
         .onChange(of: phase) { state in
             if state == .active { Task { await vpn.refresh() } }
         }
@@ -120,6 +139,12 @@ struct Dashboard: View {
                         .foregroundStyle(Palette.tint)
                     Text("QCShield").font(.system(.title2, design: .rounded, weight: .bold))
                     Spacer()
+                    if store.canUndo {
+                        Button { undo() } label: {
+                            Image(systemName: "arrow.uturn.backward").font(.headline)
+                                .frame(width: 44, height: 44).background(Palette.panel, in: Circle())
+                        }.accessibilityLabel("Hoàn tác thay đổi nhóm cá nhân")
+                    }
                     Button { sheet = .tools } label: {
                         Image(systemName: "slider.horizontal.3").font(.headline)
                             .frame(width: 44, height: 44).background(Palette.panel, in: Circle())
@@ -191,6 +216,10 @@ struct Dashboard: View {
                     ? "Nhấn Tạo nhóm để quản lý danh sách tên miền riêng."
                     : "Chọn nhóm và tên miền cần chặn. Quy tắc của miền cha bao gồm cả các miền con.")
                     .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4)
+                Button { sheet = .backup } label: {
+                    Label("Sao lưu và khôi phục", systemImage: "externaldrive.fill")
+                        .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44)
+                }
             }
             .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 28)
             .frame(maxWidth: 680).frame(maxWidth: .infinity)
@@ -198,6 +227,7 @@ struct Dashboard: View {
         .scrollDismissesKeyboard(.interactively)
         .refreshable { await vpn.refresh() }
         .background(Palette.page.ignoresSafeArea())
+        .safeAreaInset(edge: .bottom, spacing: 0) { feedback }
         .safeAreaInset(edge: .bottom) {
             if vpn.status == .connected && vpn.hasChanges(chosen) && !vpn.busy {
                 Button {
@@ -212,6 +242,31 @@ struct Dashboard: View {
                 .padding(.horizontal, 18).padding(.vertical, 10)
                 .frame(maxWidth: .infinity).background(.regularMaterial)
             }
+        }
+    }
+
+    private func undo() {
+        store.undo()
+        if store.failure == nil { search = ""; folded.removeAll() }
+    }
+
+    @ViewBuilder private var feedback: some View {
+        if let notice = store.notice {
+            HStack(spacing: 10) {
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(Palette.tint)
+                Text(notice).font(.subheadline)
+                Spacer(minLength: 0)
+                if store.canUndo {
+                    Button(notice == "Đã hoàn tác" ? "Hoàn tác tiếp" : "Hoàn tác") { undo() }
+                        .font(.subheadline.bold()).frame(minHeight: 44)
+                }
+                Button { store.notice = nil } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                        .frame(width: 32, height: 44)
+                }.accessibilityLabel("Đóng thông báo")
+            }
+            .padding(.horizontal, 16).padding(.vertical, 4)
+            .background(.regularMaterial)
         }
     }
 

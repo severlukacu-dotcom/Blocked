@@ -4,6 +4,9 @@ import SwiftUI
 final class GroupStore: ObservableObject {
     @Published private(set) var book: RuleBook
     @Published var failure: String?
+    @Published var notice: String?
+    private var history = PersonalHistory()
+    var canUndo: Bool { history.last != nil }
     private let url: URL
     private var readFailed = false
 
@@ -34,15 +37,36 @@ final class GroupStore: ObservableObject {
     func group(_ id: UUID) -> BlockGroup? { book.personal.first { $0.id == id } }
 
     @discardableResult
-    func change(_ edit: (inout RuleBook) -> Void) -> Bool {
+    func change(notice message: String? = nil, _ edit: (inout RuleBook) -> Void) -> Bool {
+        var next = book
+        edit(&next)
+        return save(next, notice: message)
+    }
+
+    @discardableResult
+    func apply(_ plan: PersonalPlan, notice: String) -> Bool {
+        change(notice: notice) { $0.replacePersonal(plan.groups) }
+    }
+
+    func undo() {
+        guard let last = history.last else { return }
+        var next = book
+        next.replacePersonal(last)
+        _ = save(next, notice: "Đã hoàn tác", undoing: true)
+    }
+
+    private func save(_ next: RuleBook, notice message: String?, undoing: Bool = false) -> Bool {
         guard !readFailed else {
             failure = "Danh sách đang ở chế độ chỉ đọc. Hãy mở lại ứng dụng."
             return false
         }
-        var next = book
-        edit(&next)
+        guard next != book else { return true }
         do {
             try next.store(at: url)
+            if undoing { history.consume() }
+            else { history.record(before: book, after: next) }
+            failure = nil
+            notice = message
             book = next
             return true
         } catch {
@@ -52,9 +76,9 @@ final class GroupStore: ObservableObject {
     }
 
     @discardableResult
-    func update(_ id: UUID, _ edit: (inout BlockGroup) -> Void) -> Bool {
+    func update(_ id: UUID, notice: String? = nil, _ edit: (inout BlockGroup) -> Void) -> Bool {
         guard group(id) != nil else { return false }
-        return change { $0.editPersonal(id, edit) }
+        return change(notice: notice) { $0.editPersonal(id, edit) }
     }
 
     func setBuiltIn(_ enabled: Bool) {

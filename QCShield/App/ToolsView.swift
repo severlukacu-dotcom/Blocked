@@ -11,6 +11,13 @@ struct ToolsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section("Nhóm cá nhân") {
+                    NavigationLink {
+                        BackupView(store: store)
+                    } label: {
+                        Label("Sao lưu và khôi phục", systemImage: "externaldrive.fill")
+                    }
+                }
                 Section {
                     TextField("Nhập tên miền hoặc URL", text: $input)
                         .autocorrectionDisabled().textInputAutocapitalization(.never).keyboardType(.URL)
