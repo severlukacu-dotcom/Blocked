@@ -23,7 +23,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         guard let proto = protocolConfiguration as? NETunnelProviderProtocol,
               let policy = Policy(proto.providerConfiguration) else {
             completionHandler(NSError(domain: "QCShield", code: 1, userInfo:
-                [NSLocalizedDescriptionKey: "Danh sách lọc không hợp lệ."]))
+                [NSLocalizedDescriptionKey: "Hãy tắt VPN và bật lại Block My iPhone trong QCShield để cập nhật cấu hình."]))
             return
         }
         let address = "192.0.2.53"
@@ -80,14 +80,13 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         var q = QCQuestion()
         guard qc_parse(packet, packet.count, &q) != 0 else { return }
         let name = String(cString: qc_hostname(&q))
-        if policy.zones.contains(where: { qc_matches(name, $0, policy.subdomains ? 1 : 0) != 0 }) {
+        if policy.zones.contains(where: { qc_matches(name, $0, 0) != 0 }) {
             reply(packet, rcode: 3) // NXDOMAIN, answered on device
             return
         }
         // iOS routes by suffix. Only a more specific, unblocked child may
         // reach Cloudflare. Never turn this into a general DNS forwarder.
-        guard !policy.subdomains,
-              policy.zones.contains(where: { qc_belongs(name, $0) != 0 }),
+        guard policy.zones.contains(where: { qc_belongs(name, $0) != 0 }),
               let session = session, pending < 32 else {
             reply(packet, rcode: 2)
             return

@@ -3,7 +3,6 @@ import NetworkExtension
 
 @MainActor
 final class TunnelManager: ObservableObject {
-    @Published var policy = Policy()
     @Published private(set) var status: NEVPNStatus = .invalid
     @Published private(set) var busy = false
     @Published private(set) var loaded = false
@@ -11,7 +10,6 @@ final class TunnelManager: ObservableObject {
     @Published var message: String?
     private var current: NETunnelProviderManager?
     private var extensionID: String { (Bundle.main.bundleIdentifier ?? "") + ".Tunnel" }
-    private var didRestore = false
 
     var editable: Bool {
         loaded && !busy && (status == .disconnected || status == .invalid)
@@ -49,12 +47,6 @@ final class TunnelManager: ObservableObject {
             current = try await fetch()
             installed = current != nil
             updateStatus()
-            if !didRestore || canStop,
-               let proto = current?.protocolConfiguration as? NETunnelProviderProtocol,
-               let saved = Policy(proto.providerConfiguration) {
-                policy = saved
-            }
-            didRestore = true
             loaded = true
         } catch {
             loaded = false
@@ -63,7 +55,7 @@ final class TunnelManager: ObservableObject {
     }
 
     func start() async {
-        guard editable, !policy.selected.isEmpty else { return }
+        guard editable else { return }
         busy = true
         defer { busy = false; updateStatus() }
         do {
@@ -73,10 +65,10 @@ final class TunnelManager: ObservableObject {
             let proto = NETunnelProviderProtocol()
             proto.providerBundleIdentifier = extensionID
             proto.serverAddress = "QCShield DNS"
-            proto.providerConfiguration = policy.configuration
+            proto.providerConfiguration = Policy.configuration
             proto.disconnectOnSleep = false
             manager.protocolConfiguration = proto
-            manager.localizedDescription = "QCShield"
+            manager.localizedDescription = Policy.title
             manager.isOnDemandEnabled = false
             manager.isEnabled = true
             try await manager.saveToPreferences()

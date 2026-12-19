@@ -56,6 +56,15 @@ def reply(packet, answer=None, limit=4096, rc=3):
     return out.raw[:n]
 
 class PacketTests(unittest.TestCase):
+    def test_single_group_screen(self):
+        screen = (ROOT / "App/QCShieldApp.swift").read_text()
+        self.assertEqual(screen.count("Toggle("), 1)
+        self.assertIn("Text(Policy.title)", screen)
+        for name in DOMAINS:
+            self.assertNotIn(name, screen)
+        for old in ("domainRow(", "Policy.all", "manager.policy", "Chọn hết", "Bỏ chọn"):
+            self.assertNotIn(old, screen)
+
     def test_exact_list(self):
         self.assertEqual(DOMAINS, [
             "push.apple.com", "api.push.apple.com", "api.development.push.apple.com",

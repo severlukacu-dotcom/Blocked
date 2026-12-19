@@ -7,7 +7,7 @@ test -x "$app/QCShield"
 test -x "$ext/Tunnel"
 lipo "$app/QCShield" -verify_arch arm64
 lipo "$ext/Tunnel" -verify_arch arm64
-cmp ../Shared/domains.txt "$app/domains.txt"
+test ! -e "$app/domains.txt"
 cmp ../Shared/domains.txt "$ext/domains.txt"
 bid=$(plutil -extract CFBundleIdentifier raw -o - "$app/Info.plist")
 test "$(plutil -extract CFBundleIdentifier raw -o - "$ext/Info.plist")" = "$bid.Tunnel"

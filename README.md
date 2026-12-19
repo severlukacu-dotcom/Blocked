@@ -2,7 +2,7 @@
 
 [![Build QCShield IPA](https://github.com/severlukacu-dotcom/Blocked/actions/workflows/qcshield.yml/badge.svg)](https://github.com/severlukacu-dotcom/Blocked/actions/workflows/qcshield.yml)
 
-QCShield dùng VPN cục bộ để lọc một nhóm truy vấn DNS trên iPhone và iPad chạy iOS/iPadOS 16 trở lên. Ứng dụng có giao diện tiếng Việt. Mặc định 11 tên miền đều được chọn, bộ lọc tắt và không tự kết nối.
+QCShield dùng VPN cục bộ để lọc một nhóm truy vấn DNS trên iPhone và iPad chạy iOS/iPadOS 16 trở lên. Ứng dụng có giao diện tiếng Việt. Màn hình chính có một công tắc **Block My iPhone** cho toàn bộ nhóm. Bộ lọc mặc định tắt và không tự kết nối.
 
 **Cân nhắc trước khi bật.** Thông báo đẩy, ứng dụng Tìm, đăng nhập Tài khoản Apple, đồng bộ iCloud, thiết lập hoặc cập nhật thiết bị có thể bị gián đoạn. Tránh thử trên thiết bị đang cần nhận thông báo quan trọng. VPN khác có thể bị ngắt khi bật QCShield.
 
@@ -16,22 +16,15 @@ QCShield dùng VPN cục bộ để lọc một nhóm truy vấn DNS trên iPhon
 
 Cách thử trên thiết bị cá nhân bằng Xcode là mở [QCShield.xcodeproj](QCShield/QCShield.xcodeproj), đặt `QC_BUNDLE_ID` của project thành mã riêng, chọn cùng một Apple Developer Team cho hai target, bật ký tự động và kiểm tra quyền Packet Tunnel trên cả hai. Chọn iPhone và chạy scheme **QCShield**. Nếu dùng bản Development, bật Chế độ nhà phát triển khi iOS yêu cầu.
 
-1. Chọn tên miền rồi nhấn **Bật bộ lọc**. Xem cảnh báo và cho phép iOS thêm cấu hình VPN.
-2. Tùy chọn **Chặn cả tên miền con** mặc định tắt. Nếu bật, một mục đang chọn có thể bao gồm nhiều tên khác. Ví dụ, `icloud.com` bao gồm cả `www.icloud.com`. Bỏ chọn tên cha trước nếu muốn lọc riêng từng tên con.
-3. Nhấn **Tắt bộ lọc** trước khi sửa. Nếu mất kết nối, tắt VPN trong Cài đặt, sau đó mở lại ứng dụng bị ảnh hưởng. Nút **Gỡ cấu hình VPN QCShield** chỉ xóa cấu hình của app này.
+1. Bật **Block My iPhone**, đọc cảnh báo và cho phép iOS thêm cấu hình VPN. Công tắc áp dụng đồng thời cả 11 tên miền khớp chính xác. Tên miền con chỉ bị chặn khi cũng nằm trong nhóm.
+2. Để dừng, tắt công tắc hoặc tắt VPN trong Cài đặt. Nếu cần, mở nút thông tin ⓘ và chọn **Gỡ cấu hình VPN QCShield** sau khi ngắt kết nối.
+3. Nếu nâng cấp từ bản 1.0, hãy tắt VPN cũ rồi bật lại trong ứng dụng để áp dụng cấu hình mới. Các lựa chọn riêng lẻ và tùy chọn chặn mọi miền con không còn được sử dụng.
 
-Danh sách gốc nằm trong [domains.txt](QCShield/Shared/domains.txt). Có thể thay đổi lựa chọn trong app và lưu khi bật.
-
-| Nhóm | Tên miền |
-| --- | --- |
-| Thông báo | `push.apple.com`, `api.push.apple.com`, `api.development.push.apple.com` |
-| Tìm | `fmipmobile.icloud.com`, `fmip.icloud.com` |
-| Tài khoản và iCloud | `identity.apple.com`, `setup.icloud.com`, `appleid.apple.com`, `icloud.com` |
-| Dịch vụ khác | `gs.apple.com`, `ax.init.itunes.apple.com` |
+Danh sách tên miền không hiện trong giao diện. Phần mở rộng VPN đọc dữ liệu từ tài nguyên đi kèm. Danh sách vẫn có thể đọc được trong mã nguồn và gói IPA.
 
 ## Cách lọc và quyền riêng tư
 
-- `NEPacketTunnelProvider` chỉ khai báo tuyến IPv4 `192.0.2.53/32` tới DNS ảo. `NEDNSSettings.matchDomains` giới hạn truy vấn theo các miền được chọn. Không có tuyến mặc định hay máy chủ VPN từ xa.
+- `NEPacketTunnelProvider` chỉ khai báo tuyến IPv4 `192.0.2.53/32` tới DNS ảo. `NEDNSSettings.matchDomains` giới hạn truy vấn theo các miền trong nhóm. Không có tuyến mặc định hay máy chủ VPN từ xa.
 - Tên khớp trả về `NXDOMAIN` ngay trên thiết bị. Mã so khớp không phân biệt chữ hoa và chữ thường, có kiểm tra ranh giới nhãn DNS.
 - iOS có thể gửi cả truy vấn của miền con cho DNS ảo. Khi chỉ chặn chính xác, tên con **được phép** trong phạm vi này được phân giải qua [DNS over HTTPS của Cloudflare](https://developers.cloudflare.com/1.1.1.1/encryption/dns-over-https/make-api-requests/dns-wireformat/). Cloudflare có thể thấy địa chỉ IP và tên con đó. App không lưu lịch sử truy vấn. Lỗi phân giải trả về `SERVFAIL`.
 - Bộ lọc xử lý truy vấn DNS thông thường qua UDP/IPv4, gồm bản ghi A, AAAA và HTTPS. Chưa hỗ trợ DNS qua TCP, gói phân mảnh và phản hồi DoH trên 4.068 byte. Lưu lượng dùng IP trực tiếp, bộ nhớ đệm, kết nối đã mở, DNS riêng và một số dịch vụ hệ thống có thể không đi qua bộ lọc. Trạng thái VPN không xác nhận dịch vụ Apple đã bị ngắt.
