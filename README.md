@@ -4,7 +4,7 @@
 
 QCShield dùng VPN cục bộ để lọc một nhóm truy vấn DNS trên iPhone và iPad chạy iOS/iPadOS 16 trở lên. Ứng dụng có giao diện tiếng Việt. Màn hình chính có một công tắc **Block My iPhone** cho toàn bộ nhóm. Bộ lọc mặc định tắt và không tự kết nối.
 
-**Cân nhắc trước khi bật.** Thông báo đẩy, ứng dụng Tìm, đăng nhập Tài khoản Apple, đồng bộ iCloud, thiết lập hoặc cập nhật thiết bị có thể bị gián đoạn. Tránh thử trên thiết bị đang cần nhận thông báo quan trọng. VPN khác có thể bị ngắt khi bật QCShield.
+**Cân nhắc trước khi bật.** Thông báo đẩy, ứng dụng Tìm, đăng nhập Tài khoản Apple, đồng bộ iCloud, Chuyển tiếp bảo mật, thiết lập hoặc cập nhật thiết bị có thể bị gián đoạn. Tránh thử trên thiết bị đang cần nhận thông báo quan trọng. VPN khác có thể bị ngắt khi bật QCShield.
 
 ## Lấy bản build
 
@@ -16,18 +16,30 @@ QCShield dùng VPN cục bộ để lọc một nhóm truy vấn DNS trên iPhon
 
 Cách thử trên thiết bị cá nhân bằng Xcode là mở [QCShield.xcodeproj](QCShield/QCShield.xcodeproj), đặt `QC_BUNDLE_ID` của project thành mã riêng, chọn cùng một Apple Developer Team cho hai target, bật ký tự động và kiểm tra quyền Packet Tunnel trên cả hai. Chọn iPhone và chạy scheme **QCShield**. Nếu dùng bản Development, bật Chế độ nhà phát triển khi iOS yêu cầu.
 
-1. Bật **Block My iPhone**, đọc cảnh báo và cho phép iOS thêm cấu hình VPN. Công tắc áp dụng đồng thời cả 11 tên miền khớp chính xác. Tên miền con chỉ bị chặn khi cũng nằm trong nhóm.
-2. Để dừng, tắt công tắc hoặc tắt VPN trong Cài đặt. Nếu cần, mở nút thông tin ⓘ và chọn **Gỡ cấu hình VPN QCShield** sau khi ngắt kết nối.
-3. Nếu nâng cấp từ bản 1.0, hãy tắt VPN cũ rồi bật lại trong ứng dụng để áp dụng cấu hình mới. Các lựa chọn riêng lẻ và tùy chọn chặn mọi miền con không còn được sử dụng.
+1. Nếu nâng cấp từ 1.0 hoặc 1.1, tắt VPN cũ. Mở QCShield, bật **Block My iPhone**, đọc cảnh báo và nhấn **Bật cả nhóm**. Lần đầu cần cho phép iOS thêm cấu hình VPN. Bản 1.2 cần ghi lại cấu hình ngay trong ứng dụng để áp dụng phạm vi mới.
+2. Bộ lọc chặn cả 11 tên miền lẫn miền con của chúng. Màn hình chính vẫn chỉ có một công tắc. Bộ đếm thể hiện số phản hồi chặn được chuyển cho iOS trong phiên hiện tại.
+3. Mở **ⓘ → Kiểm tra DNS** để thử bộ lọc. Ứng dụng yêu cầu iOS phân giải một tên miền con ngẫu nhiên và đối chiếu với phản hồi do tiện ích gửi. Phép thử không mở trang web và không cộng vào bộ đếm. Nếu DNS đi ngoài VPN, máy chủ DNS của mạng có thể nhận tên thử.
+4. Để dừng, tắt công tắc hoặc tắt VPN trong Cài đặt. Nếu cần, mở **ⓘ → Gỡ cấu hình VPN QCShield** sau khi ngắt kết nối.
 
 Danh sách tên miền không hiện trong giao diện. Phần mở rộng VPN đọc dữ liệu từ tài nguyên đi kèm. Danh sách vẫn có thể đọc được trong mã nguồn và gói IPA.
 
+## Khi VPN đã bật nhưng dịch vụ vẫn hoạt động
+
+| Kết quả | Ý nghĩa và bước kiểm tra |
+| --- | --- |
+| Chưa ghi nhận truy vấn bị chặn | Chưa có truy vấn khớp được tiện ích phản hồi trong phiên này. Chạy kiểm tra DNS để thử một truy vấn mới. |
+| Tiện ích chưa xác nhận | Tắt công tắc, bật lại trong QCShield và kiểm tra xem thiết bị có VPN hoặc cấu hình DNS khác đang hoạt động không. |
+| Phép thử thành công | Đường DNS dùng cho truy vấn thử hoạt động. Kết quả này không xác nhận mọi kết nối của iOS đều đi qua bộ lọc. |
+| Bộ đếm tăng nhưng ứng dụng vẫn chạy | Kết nối cũ, bộ nhớ đệm, máy chủ ngoài phạm vi hoặc đường mạng khác vẫn có thể hoạt động. |
+
+Lọc DNS không tắt tính năng Tìm và không ngắt kết nối đã mở. [Thông báo đẩy của Apple](https://support.apple.com/en-us/102266) có thể dùng kết nối duy trì liên tục. Xem thêm [các nhóm máy chủ Apple](https://support.apple.com/vi-vn/101555).
+
 ## Cách lọc và quyền riêng tư
 
-- `NEPacketTunnelProvider` chỉ khai báo tuyến IPv4 `192.0.2.53/32` tới DNS ảo. `NEDNSSettings.matchDomains` giới hạn truy vấn theo các miền trong nhóm. Không có tuyến mặc định hay máy chủ VPN từ xa.
-- Tên khớp trả về `NXDOMAIN` ngay trên thiết bị. Mã so khớp không phân biệt chữ hoa và chữ thường, có kiểm tra ranh giới nhãn DNS.
-- iOS có thể gửi cả truy vấn của miền con cho DNS ảo. Khi chỉ chặn chính xác, tên con **được phép** trong phạm vi này được phân giải qua [DNS over HTTPS của Cloudflare](https://developers.cloudflare.com/1.1.1.1/encryption/dns-over-https/make-api-requests/dns-wireformat/). Cloudflare có thể thấy địa chỉ IP và tên con đó. App không lưu lịch sử truy vấn. Lỗi phân giải trả về `SERVFAIL`.
-- Bộ lọc xử lý truy vấn DNS thông thường qua UDP/IPv4, gồm bản ghi A, AAAA và HTTPS. Chưa hỗ trợ DNS qua TCP, gói phân mảnh và phản hồi DoH trên 4.068 byte. Lưu lượng dùng IP trực tiếp, bộ nhớ đệm, kết nối đã mở, DNS riêng và một số dịch vụ hệ thống có thể không đi qua bộ lọc. Trạng thái VPN không xác nhận dịch vụ Apple đã bị ngắt.
+- `NEPacketTunnelProvider` chỉ khai báo tuyến IPv4 `192.0.2.53/32` tới DNS ảo. `NEDNSSettings.matchDomains` giới hạn truy vấn theo các miền trong nhóm. Các miền nằm dưới cùng một miền cha chỉ cần một quy tắc định tuyến.
+- Tên khớp được trả về `NXDOMAIN` ngay trên thiết bị. Quy tắc so khớp không phân biệt hoa thường và kiểm tra ranh giới nhãn. Tên ngoài phạm vi tiếp tục dùng DNS thông thường của iOS. Nếu một truy vấn ngoài phạm vi đến nhầm DNS ảo, tiện ích trả về `REFUSED`.
+- Bản 1.2 bỏ chuyển tiếp DNS qua Cloudflare. Tiện ích chỉ giữ bộ đếm phiên và dữ liệu cho phép thử gần nhất trong bộ nhớ. Không ghi nhật ký các tên miền được truy vấn.
+- Bộ lọc xử lý DNS thông thường qua UDP/IPv4, kể cả bản ghi A, AAAA, SVCB và HTTPS. Chưa hỗ trợ DNS qua TCP hoặc gói phân mảnh. IP trực tiếp, DNS riêng và một số dịch vụ hệ thống có thể không đi qua bộ lọc.
 - Đây là bản thử nghiệm trên thiết bị. Apple có [giới hạn về cách dùng Packet Tunnel](https://developer.apple.com/documentation/technotes/tn3120-expected-use-cases-for-network-extension-packet-tunnel-providers). Cần thử trên iPhone thực tế với phiên bản iOS đang dùng.
 
 ## Ký IPA tùy chọn bằng GitHub Actions
@@ -57,7 +69,7 @@ Chạy từ thư mục gốc với Python 3 và trình biên dịch C. Kiểm th
 python3 QCShield/Tests/test_dns.py
 ```
 
-Trên máy Mac có Xcode, có thể build cục bộ bằng các lệnh sau.
+Trên máy Mac có Xcode, quy trình build còn kiểm tra 168 trường hợp với cùng mã Swift và C được sử dụng trong tiện ích, bao gồm tên gốc, tên miền con và tên gần giống. Để build cục bộ, chạy các lệnh sau.
 
 ```bash
 bash QCShield/ci/build.sh
