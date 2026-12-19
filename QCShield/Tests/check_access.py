@@ -8,7 +8,8 @@ assert base + "/v1/" in Path("Shared/Activation.swift").read_text()
 for route, data, expected in [
     ("/api/admin", {"action": "list"}, "unauthorized"),
     ("/v1/verify", {"token": "0" * 64}, "invalid"),
-    ("/v1/activate", {"device": "0" * 64, "key": "0" * 32}, "invalid")
+    ("/v1/activate", {"device": "0" * 64, "key": "0" * 32, "install": "0" * 64,
+                      "model": "iPhone 16 Pro Max", "os": "iOS 26.6.2"}, "invalid")
 ]:
     r = subprocess.run(["curl", "-sS", "--max-time", "15", "--retry", "1",
                         "-H", "Content-Type: application/json", "--data", json.dumps(data),

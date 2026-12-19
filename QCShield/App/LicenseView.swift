@@ -84,7 +84,8 @@ struct LicenseView: View {
                     }.padding(18).background(Palette.panel, in: RoundedRectangle(cornerRadius: 22))
 
                     VStack(alignment: .leading, spacing: 17) {
-                        detail("iphone", "Key một máy và nhiều máy", "Tất cả thiết bị dùng chung hạn từ lần kích hoạt đầu. Khi cài lại, nhập key cũ để tiếp tục thời gian còn lại.")
+                        detail("iphone", "Mỗi máy có thời hạn riêng", "Mỗi UID mới nhận đủ thời lượng từ lần kích hoạt đầu trên máy đó. Key nhiều máy hỗ trợ tối đa 10.000 thiết bị.")
+                        detail("clock.arrow.circlepath", "Cài lại trên cùng máy", "Đồng hồ vẫn chạy khi gỡ app. Nhập lại key cũ với cùng UID để dùng thời gian còn lại. Nếu UID thay đổi, hãy liên hệ quản trị viên.")
                         detail("clock.badge.checkmark", "Gia hạn và thu hồi", "Nhấn Kiểm tra lại sau khi được gia hạn. Nếu key hết hiệu lực, các nhóm cá nhân vẫn dùng được.")
                         detail("lock.shield", "Xác thực trực tuyến", "Chỉ gửi mã phiên khi kiểm tra. Danh sách DNS và tên cá nhân của iPhone không được gửi đi.")
                     }.padding(.horizontal, 5)
@@ -133,7 +134,7 @@ struct LicenseView: View {
                     }.accessibilityLabel("Sao chép UID QCShield")
                 }
             }
-            Text("Khi bạn kích hoạt hoặc cập nhật, quản trị viên sẽ thấy mẫu máy, phiên bản hệ điều hành và UID riêng của QCShield.")
+            Text("Quản trị viên thấy mẫu máy, phiên bản hệ điều hành, UID QCShield, lịch sử kích hoạt và lần xác thực gần nhất của máy này.")
                 .font(.footnote).foregroundStyle(.secondary)
         }.padding(16).background(Palette.panel, in: RoundedRectangle(cornerRadius: 21))
     }
@@ -145,8 +146,13 @@ struct LicenseView: View {
                 .frame(width: 58, height: 66).background(.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 19))
             VStack(alignment: .leading, spacing: 6) {
                 Text(BlockGroup.builtInName).font(.title3.bold())
+                Text("Thời hạn trên máy này").font(.caption).foregroundStyle(.white.opacity(0.85))
                 if access.unlocked {
                     KeyCountdown(access: access).font(.headline).foregroundStyle(Palette.mint)
+                    if let start = access.grant?.registeredAt {
+                        Text("Kích hoạt " + start.formatted(date: .numeric, time: .shortened))
+                            .font(.footnote).foregroundStyle(.white.opacity(0.85))
+                    }
                     Text(access.label).font(.footnote).foregroundStyle(.white.opacity(0.85))
                 } else {
                     Text(access.suffix == nil ? "Chưa kích hoạt" : access.label).font(.subheadline).foregroundStyle(Palette.mint)

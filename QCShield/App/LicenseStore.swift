@@ -126,7 +126,7 @@ final class LicenseStore: ObservableObject {
         return max(0, g.deadline - g.server - Int(checkedAt.duration(to: ContinuousClock().now).components.seconds))
     }
     var label: String {
-        if unlocked, let end = grant?.end { return "Hạn đến " + end.formatted(date: .numeric, time: .shortened) }
+        if unlocked, let end = grant?.end { return "Hết hạn " + end.formatted(date: .numeric, time: .shortened) }
         if !cached.isEmpty { return cached }
         if checking { return "Đang kiểm tra…" }
         return suffix == nil ? "Kích hoạt bằng key" : "Kiểm tra lại key"

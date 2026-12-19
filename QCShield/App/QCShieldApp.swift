@@ -152,7 +152,7 @@ struct Dashboard: View {
                     Image(systemName: "checkmark.shield.fill").font(.title2)
                         .foregroundStyle(Palette.tint)
                     Text("QCShield").font(.system(.title2, design: .rounded, weight: .bold))
-                    Text("1.8").font(.caption2.bold()).foregroundStyle(Palette.tint)
+                    Text("1.9").font(.caption2.bold()).foregroundStyle(Palette.tint)
                         .padding(.horizontal, 8).padding(.vertical, 4).background(Palette.tint.opacity(0.12), in: Capsule())
                     Spacer()
                     if store.canUndo {

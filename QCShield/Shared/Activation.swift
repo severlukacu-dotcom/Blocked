@@ -52,6 +52,11 @@ struct Grant: Decodable {
     let token: String?
     var deviceLimit: Int? = nil
     var uid: String? = nil
+    var registered: Int? = nil
+    var registeredAt: Date? {
+        guard let registered = registered, registered > 0, registered <= server else { return nil }
+        return Date(timeIntervalSince1970: Double(registered))
+    }
     var validFor: Int { min(180, max(0, deadline - server)) }
     var end: Date { Date(timeIntervalSince1970: Double(deadline)) }
 }
