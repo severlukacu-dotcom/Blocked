@@ -4,34 +4,48 @@ import SwiftUI
 /// text from being created even when all personal groups are expanded.
 struct BuiltInCard: View {
     let group: BlockGroup
+    @ObservedObject var access: LicenseStore
     let setEnabled: (Bool) -> Void
+    let open: () -> Void
 
     var body: some View {
-        Toggle(isOn: Binding(get: { group.enabled }, set: setEnabled)) {
-            HStack(spacing: 12) {
-                Image(systemName: "lock.shield.fill")
-                    .font(.title3)
-                    .foregroundStyle(group.enabled ? Palette.tint : Color.secondary)
-                    .frame(width: 40, height: 40)
-                    .background(Palette.tint.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(BlockGroup.builtInName).font(.headline)
-                    if group.enabled && group.selected.count < group.entries.count {
-                        Text("Đang giữ lựa chọn cũ. Tắt rồi bật lại để chọn cả nhóm.")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                }
+        HStack(spacing: 10) {
+            Button(action: open) {
+                HStack(spacing: 12) {
+                    Image(systemName: access.unlocked ? "checkmark.shield.fill" : "lock.shield.fill")
+                        .font(.system(size: 23)).foregroundStyle(access.unlocked ? Palette.tint : Color.orange)
+                        .frame(width: 46, height: 48)
+                        .background((access.unlocked ? Palette.tint : Color.orange).opacity(0.13),
+                                    in: RoundedRectangle(cornerRadius: 15))
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(BlockGroup.builtInName).font(.headline)
+                        Text(access.label).font(.caption.weight(.medium)).foregroundStyle(Palette.tint)
+                        if access.unlocked && group.enabled && group.selected.count < group.entries.count {
+                            Text("Tắt rồi bật lại để chọn cả nhóm.").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }.multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
+                }.contentShape(Rectangle())
+            }.buttonStyle(.plain)
+            if access.unlocked {
+                Toggle(BlockGroup.builtInName, isOn: Binding(get: { group.enabled }, set: setEnabled))
+                    .labelsHidden().toggleStyle(.switch)
+            } else {
+                Button(action: open) {
+                    Image(systemName: "key.fill").font(.headline).frame(width: 49, height: 40)
+                        .foregroundStyle(Palette.tint).background(Palette.tint.opacity(0.10), in: Capsule())
+                }.accessibilityLabel("Nhập key kích hoạt")
             }
         }
-        .toggleStyle(.switch)
         .accessibilityIdentifier("builtInGroup")
-        .padding(16)
-        .background(Palette.panel, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .padding(15)
+        .background(Palette.panel, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 22).stroke(Palette.tint.opacity(0.15)))
     }
 }
 
 struct GroupCard: View {
+    let unlocked: Bool
     @ObservedObject var store: GroupStore
     let group: BlockGroup
     let query: String
@@ -130,7 +144,7 @@ struct GroupCard: View {
                             .foregroundStyle(group.enabled && entry.enabled ? Color.primary : Color.secondary)
                             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                         if (!entry.enabled || !group.enabled),
-                           let parent = store.book.coverageLabel(for: entry.host, excluding: entry.id) {
+                           let parent = store.book.permitted(unlocked).coverageLabel(for: entry.host, excluding: entry.id) {
                             Text("Vẫn nằm trong quy tắc \(parent)").font(.caption)
                                 .foregroundStyle(.secondary).multilineTextAlignment(.leading)
                         }

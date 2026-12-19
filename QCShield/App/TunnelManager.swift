@@ -13,8 +13,16 @@ final class TunnelManager: ObservableObject {
     @Published private(set) var needsRestart = false
     @Published private(set) var applied: [String] = []
 
-    func hasChanges(_ domains: [String]) -> Bool {
-        canStop && (needsRestart || applied != domains)
+    private var saved: [String: Any]? {
+        (current?.protocolConfiguration as? NETunnelProviderProtocol)?.providerConfiguration
+    }
+    var runningPreset: Bool {
+        canStop && saved?["requiresActivation"] as? Bool == true && counts?.presetEnded != true
+    }
+    func hasChanges(_ selection: FilterSelection) -> Bool {
+        let active = counts?.presetEnded == true ? saved?["personal"] as? [String] ?? [] : applied
+        return canStop && (needsRestart || active != selection.domains || runningPreset != selection.protected ||
+            (selection.protected && saved?["personal"] as? [String] != selection.personal))
     }
     @Published private(set) var testing = false
     @Published private(set) var testResult: String?
@@ -34,6 +42,7 @@ final class TunnelManager: ObservableObject {
         switch status {
         case .connected:
             if needsRestart { return "Cấu hình cũ · Cần áp dụng lại" }
+            if counts?.presetEnded == true { return "Phiên key đã kết thúc. Đang dùng nhóm cá nhân." }
             guard let counts = counts else { return "VPN đã bật · Chưa đọc được bộ đếm" }
             if counts.writeErrors > 0 { return "Có lỗi phản hồi DNS · Xem thông tin" }
             if counts.blocked == 0 { return "VPN đã bật · Chưa ghi nhận truy vấn bị chặn" }
@@ -165,9 +174,9 @@ final class TunnelManager: ObservableObject {
         }
     }
 
-    func start(domains: [String]) async {
+    func start(selection: FilterSelection, token: String?) async {
         guard loaded, !busy, editable || status == .connected else { return }
-        let configuration = Policy.configuration(for: domains)
+        let configuration = selection.configuration
         guard Policy(configuration) != nil else {
             message = "Hãy chọn ít nhất một tên miền hợp lệ."
             return
@@ -175,6 +184,11 @@ final class TunnelManager: ObservableObject {
         busy = true
         defer { busy = false; updateStatus() }
         do {
+            if selection.protected {
+                guard let token = token else { message = "Hãy kích hoạt Block My iPhone."; return }
+                do { _ = try await Activation.verify(token) }
+                catch { message = (error as? ActivationError ?? .offline).localizedDescription; return }
+            }
             let manager = try await fetch() ?? NETunnelProviderManager()
             current = manager
             if manager.connection.status == .connected {
@@ -200,7 +214,15 @@ final class TunnelManager: ObservableObject {
             try await manager.saveToPreferences()
             installed = true
             try await manager.loadFromPreferences()
-            try manager.connection.startVPNTunnel()
+            if selection.protected, let token = token {
+                guard let session = manager.connection as? NETunnelProviderSession else {
+                    message = "Không thể khởi tạo phiên xác thực."
+                    return
+                }
+                try session.startTunnel(options: ["qcGrant": token as NSString])
+            } else {
+                try manager.connection.startVPNTunnel()
+            }
         } catch {
             message = "Không bật được bộ lọc. Hãy cấp quyền VPN và kiểm tra chữ ký của app cùng tiện ích Tunnel.\n\(error.localizedDescription)"
         }

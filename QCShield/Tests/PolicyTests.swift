@@ -24,6 +24,21 @@ enum PolicyTests {
             .split(whereSeparator: { $0.isNewline }).map(String.init)
         var book = RuleBook.defaults(file: file)
         precondition(book.groups.count == 1 && book.active == names.sorted() && names.count == 11)
+        let locked = FilterSelection(book.permitted(false))
+        precondition(locked.domains.isEmpty && !locked.protected && book.active.count == 11)
+        var mixed = book
+        mixed.addPersonal(BlockGroup(name: "Cá nhân", entries: [DomainRule(host: "private.example")]))
+        let open = FilterSelection(mixed.permitted(true)), free = FilterSelection(mixed.permitted(false))
+        precondition(open.protected && open.domains.count == 12 && free.domains == ["private.example"])
+        precondition(open.personal == free.domains && !free.protected)
+        precondition(open.configuration["qcGrant"] == nil && open.configuration["requiresActivation"] as? Bool == true)
+        precondition(!Policy.isCurrent(["schema":"qcshield-groups-v1","includeSubdomains":true]))
+        precondition(Activation.clean(" QC-01234567-89abcdef-01234567-89ABCDEF ") == "0123456789ABCDEF0123456789ABCDEF")
+        precondition(Activation.clean("QC-INVALID") == nil)
+        for (span,lease) in [(-1,0),(0,0),(45,45),(7200,180)] {
+            precondition(Grant(server: 1000, deadline: 1000 + span, suffix: "123456", token: nil).validFor == lease)
+        }
+        print("Passed locked preset, mixed VPN scope, legacy profile rejection, key syntax and lease limits")
         try testPersonalTools(book)
         let preset = book.builtIn!
         precondition(preset.name == "Block My iPhone" && preset.visibleEntries.isEmpty)

@@ -3,7 +3,7 @@ import Foundation
 /// The VPN receives a snapshot of enabled hostnames, never the group labels,
 /// disabled entries, or the pasted input. Reject missing or empty scopes.
 struct Policy {
-    static let version = "qcshield-groups-v1"
+    static let version = "qcshield-groups-v2"
     static func configuration(for domains: [String]) -> [String: Any] {
         ["schema": version, "domains": Array(Set(domains)).sorted(), "includeSubdomains": true]
     }
@@ -44,6 +44,7 @@ struct Policy {
 struct DNSStats: Codable {
     static let snapshot = Data("stats.v2".utf8)
     static let beginTest = Data("test.v2".utf8)
+    var presetEnded = false
     var blocked = 0
     var writeErrors = 0
     var testName: String?

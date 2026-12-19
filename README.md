@@ -2,9 +2,29 @@
 
 [![Build QCShield IPA](https://github.com/severlukacu-dotcom/Blocked/actions/workflows/qcshield.yml/badge.svg)](https://github.com/severlukacu-dotcom/Blocked/actions/workflows/qcshield.yml)
 
-QCShield dùng VPN cục bộ để lọc một nhóm truy vấn DNS trên iPhone và iPad chạy iOS/iPadOS 16 trở lên. Ứng dụng có giao diện tiếng Việt. Bản 1.6 thêm sao lưu, khôi phục, hoàn tác và thao tác với nhiều tên miền trong các nhóm cá nhân. Ứng dụng không còn hẹn giờ tự tắt. Bộ lọc mặc định tắt và không tự kết nối.
+QCShield dùng VPN cục bộ để lọc một nhóm truy vấn DNS trên iPhone và iPad chạy iOS/iPadOS 16 trở lên. Ứng dụng có giao diện tiếng Việt. Bản 1.7 thêm xác thực trực tuyến cho nhóm có sẵn, giao diện mới và chế độ chỉ xem nhóm đang chọn. Ứng dụng không còn hẹn giờ tự tắt. Bộ lọc mặc định tắt và không tự kết nối.
 
 **Cân nhắc trước khi bật.** Thông báo đẩy, ứng dụng Tìm, đăng nhập Tài khoản Apple, đồng bộ iCloud, Chuyển tiếp bảo mật, thiết lập hoặc cập nhật thiết bị có thể bị gián đoạn. Tránh thử trên thiết bị đang cần nhận thông báo quan trọng. VPN khác có thể bị ngắt khi bật QCShield.
+
+## Key kích hoạt trong bản 1.7
+
+**Trên iPhone**. Chọn **Block My iPhone → Kích hoạt bằng key**, dán mã QC- do quản trị viên cấp, nhấn **Kích hoạt**. Kiểm tra nhóm đã chọn và bật nút nguồn hoặc áp dụng thay đổi. Nhóm cá nhân, sao lưu, khôi phục và chỉnh sửa vẫn dùng được khi chưa có key. Nút lọc cạnh ô tìm kiếm chỉ hiện các nhóm cá nhân đang chọn.
+
+**Quản trị**. Trên [trang quản trị QCShield](https://qcshield-quocchien.chi-n-su-4894.chatgpt.site), đăng nhập bằng tài khoản chủ sở hữu. Chọn **Tạo key mới**, nhập tên gợi nhớ và thời hạn theo phút, giờ hoặc ngày. Sao chép ngay vì mã đầy đủ chỉ xuất hiện khi cấp. Tìm theo tên hoặc sáu ký tự cuối và chọn **Quản lý**.
+
+| Thao tác | Tác dụng |
+| --- | --- |
+| Gia hạn | Cộng vào hạn cũ. Nếu đã hết hạn, tính từ hiện tại. Trước khi kích hoạt, chỉ tăng thời lượng. |
+| Đặt lại thời hạn | Thay thời lượng chờ kích hoạt, hoặc đặt hạn mới tính từ bây giờ cho key đã dùng. |
+| Thu hồi / mở lại | Ngừng hoặc cho phép sử dụng lại, thời gian vẫn trôi. |
+| Cấp lại cho máy khác | Vô hiệu hóa mã và phiên cũ, cấp mã mới giữ hạn và trạng thái thu hồi. |
+| Xóa vĩnh viễn | Xóa bản ghi trên máy chủ, không thể hoàn tác. |
+
+Một key gắn với một định danh ngẫu nhiên trong Keychain của thiết bị. Hạn tính từ lần kích hoạt đầu tiên theo giờ máy chủ. Gỡ key trong ứng dụng chỉ xóa mã phiên trên máy. Đổi tài khoản ký, xóa Keychain hoặc đổi thiết bị có thể cần cấp lại mã. Không gửi danh sách tên miền đến dịch vụ key. Bản sao dữ liệu nhóm không chứa key hoặc mã phiên.
+
+Để dùng nhóm có sẵn, cần mạng khi kích hoạt và khi khởi động VPN từ ứng dụng. Tiện ích nhận mã phiên khi khởi chạy, không lưu vào cấu hình VPN, kiểm tra lại khoảng 60 giây một lần và chỉ giữ quyền tối đa 180 giây sau lần xác thực thành công gần nhất hoặc đến hạn nếu sớm hơn. Nếu mất quyền, tiện ích áp dụng lại nhóm riêng còn hiệu lực hoặc dừng khi không còn nhóm. Việc chuyển cấu hình có thể làm VPN gián đoạn. Khi nâng cấp từ bản cũ, tắt VPN cũ và mở từ QCShield để tạo cấu hình mới.
+
+Khóa áp dụng cho nhóm có sẵn trên bản ứng dụng này. Người dùng vẫn được tạo quy tắc riêng. Mã nguồn công khai và bản IPA có thể ký lại, nên cơ chế này không ngăn được việc sửa mã nguồn, biên dịch lại hoặc dùng bản cũ.
 
 ## Lấy bản build
 
@@ -20,7 +40,7 @@ Cách thử trên thiết bị cá nhân bằng Xcode là mở [QCShield.xcodepr
 2. Nhấn **Tạo nhóm** để đặt tên và chọn biểu tượng. Nhấn **Thêm tên miền** để dán một hoặc nhiều tên miền hoặc URL vào nhóm tự tạo hoặc tạo nhóm ngay khi thêm. Khi chưa có nhóm riêng, ứng dụng gợi ý tên **Cá nhân**. Mỗi mục một dòng hoặc ngăn bằng dấu phẩy hay chấm phẩy. Kiểm tra phần xem trước trước khi lưu.
 3. Ứng dụng chỉ lưu tên máy chủ, bỏ đường dẫn và lọc trùng trong cùng một nhóm. Không dùng IP, địa chỉ có mật khẩu hoặc ký tự đại diện khác ngoài tiền tố `*.`. Chặn miền cha sẽ chặn cả miền con. Bỏ chọn một miền con sẽ không loại trừ nó nếu quy tắc cha vẫn bật.
 4. Tìm theo tên nhóm hoặc tên miền. Nhấn tên nhóm để mở hoặc thu gọn, nút **…** để đổi tên nhóm, chọn hàng loạt, sửa hay xóa. Mục **Công cụ → Tra cứu quy tắc** cho biết tên miền có khớp danh sách đang chọn hay không. Việc tra cứu này diễn ra trên máy.
-5. Nhấn nút nguồn để bật bộ lọc. Xác nhận cảnh báo và cho phép quyền VPN khi iOS yêu cầu. Nếu VPN đang bật, nhấn **Áp dụng thay đổi** sau khi chỉnh sửa để kết nối lại với danh sách mới. Nếu bỏ chọn hết, hãy tắt VPN. Bật trực tiếp từ Cài đặt dùng cấu hình đã áp dụng lần gần nhất.
+5. Nhấn nút nguồn để bật bộ lọc. Xác nhận cảnh báo và cho phép quyền VPN khi iOS yêu cầu. Nếu VPN đang bật, nhấn **Áp dụng thay đổi** sau khi chỉnh sửa để kết nối lại với danh sách mới. Nếu bỏ chọn hết, hãy tắt VPN. Với nhóm cần key, hãy khởi chạy VPN từ QCShield để cấp phiên hợp lệ.
 6. Mở biểu tượng điều chỉnh ở góc trên bên phải để **Kiểm tra DNS**, xem tổng phản hồi chặn hoặc gỡ cấu hình VPN sau khi tắt. Kiểm tra DNS dùng tên miền con ngẫu nhiên thuộc danh sách đang áp dụng. Nếu truy vấn đi ngoài VPN, máy chủ DNS của mạng có thể nhận tên thử.
 
 Danh sách nhóm và lựa chọn được lưu trong thư mục ứng dụng trên thiết bị. Chỉ các tên miền đang chọn được chuyển vào cấu hình VPN. Thao tác gỡ cấu hình VPN không xóa các nhóm. Nâng cấp từ 1.2 hoặc 1.3 có thể cần tắt rồi bật lại VPN trong QCShield.

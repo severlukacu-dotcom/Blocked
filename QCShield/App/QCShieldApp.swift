@@ -27,6 +27,7 @@ enum Editor: Identifiable {
     case domains(BlockGroup?, DomainRule?)
     case batch(BlockGroup)
     case backup
+    case license
     case tools
     var id: String {
         switch self {
@@ -34,27 +35,31 @@ enum Editor: Identifiable {
         case .domains(let g, let d): return "d" + (g?.id.uuidString ?? "new") + (d?.id.uuidString ?? "add")
         case .batch(let g): return "batch" + g.id.uuidString
         case .backup: return "backup"
+        case .license: return "license"
         case .tools: return "tools"
         }
     }
 }
 
 struct Dashboard: View {
+    @StateObject private var access = LicenseStore()
+    @State private var activeOnly = false
     @StateObject private var vpn = TunnelManager()
     @StateObject private var store = GroupStore()
     @Environment(\.scenePhase) private var phase
     @State private var sheet: Editor?
     @State private var search = ""
     @State private var folded = Set<UUID>()
-    @State private var confirmation: [String]?
+    @State private var confirmation: FilterSelection?
     @State private var deleting: BlockGroup?
     @State private var removing: (UUID, DomainRule)?
     @State private var showRemove = false
 
-    private var chosen: [String] { store.book.active }
+    private var allowed: RuleBook { store.book.permitted(access.unlocked) }
+    private var chosen: FilterSelection { FilterSelection(allowed) }
     private var query: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var filtered: [BlockGroup] {
-        store.book.groups.filter { $0.matches(query) }
+        allowed.personal.filter { $0.matches(query) && (!activeOnly || ($0.enabled && !$0.selected.isEmpty)) }
     }
 
     var body: some View {
@@ -73,7 +78,8 @@ struct Dashboard: View {
                                     ToolbarItem(placement: .confirmationAction) { Button("Xong") { sheet = nil } }
                                 }
                         }
-                    case .tools: ToolsView(vpn: vpn, store: store)
+                    case .license: LicenseView(access: access, vpn: vpn, store: store)
+                    case .tools: ToolsView(openLicense: { sheet = .license }, access: access, vpn: vpn, store: store)
                     }
                 }
                 .alert(vpn.canStop ? "Áp dụng thay đổi?" : "Bật bộ lọc DNS?", isPresented: Binding(
@@ -81,10 +87,11 @@ struct Dashboard: View {
                 ), presenting: confirmation) { snapshot in
                     Button("Hủy", role: .cancel) { }
                     Button(vpn.canStop ? "Kết nối lại" : "Bật bộ lọc") {
-                        Task { await vpn.start(domains: snapshot) }
+                        guard snapshot == chosen else { vpn.message = "Danh sách hoặc key đã thay đổi. Vui lòng kiểm tra lại."; return }
+                        Task { await vpn.start(selection: snapshot, token: access.token) }
                     }
                 } message: { snapshot in
-                    Text("\(snapshot.count) tên miền cùng các miền con sẽ bị chặn. " +
+                    Text("\(snapshot.domains.count) tên miền cùng các miền con sẽ bị chặn. " +
                          (vpn.canStop ? "VPN sẽ ngắt trong lúc áp dụng. " : "") +
                          "Lọc dịch vụ Apple có thể ảnh hưởng đến Tìm, thông báo, iCloud và đăng nhập.")
                 }
@@ -114,20 +121,22 @@ struct Dashboard: View {
         .tint(Palette.tint)
         .task {
             await vpn.refresh()
+            await access.refresh(force: true)
             #if targetEnvironment(simulator)
             let args = ProcessInfo.processInfo.arguments
             if args.contains("-PreviewBatch"), let group = store.book.personal.first { sheet = .batch(group) }
             if args.contains("-PreviewBackup") { sheet = .backup }
+            if args.contains("-PreviewKey") { sheet = .license }
             #endif
         }
         .onChange(of: phase) { state in
-            if state == .active { Task { await vpn.refresh() } }
+            if state == .active { Task { await vpn.refresh(); await access.refresh(force: true) } }
         }
         .onReceive(NotificationCenter.default.publisher(for: .NEVPNStatusDidChange)) { _ in
             vpn.updateStatus()
         }
         .onReceive(Timer.publish(every: 3, on: .main, in: .common).autoconnect()) { _ in
-            if phase == .active { vpn.updateCounts() }
+            if phase == .active { vpn.updateCounts(); Task { await access.refresh() } }
         }
     }
 
@@ -138,6 +147,8 @@ struct Dashboard: View {
                     Image(systemName: "checkmark.shield.fill").font(.title2)
                         .foregroundStyle(Palette.tint)
                     Text("QCShield").font(.system(.title2, design: .rounded, weight: .bold))
+                    Text("1.7").font(.caption2.bold()).foregroundStyle(Palette.tint)
+                        .padding(.horizontal, 8).padding(.vertical, 4).background(Palette.tint.opacity(0.12), in: Capsule())
                     Spacer()
                     if store.canUndo {
                         Button { undo() } label: {
@@ -150,30 +161,35 @@ struct Dashboard: View {
                             .frame(width: 44, height: 44).background(Palette.panel, in: Circle())
                     }.accessibilityLabel("Công cụ và cài đặt")
                 }
-                StatusPanel(vpn: vpn, selected: chosen.count, groupCount: store.book.activeGroupCount) {
+                StatusPanel(vpn: vpn, selected: chosen.domains.count, groupCount: allowed.activeGroupCount) {
                     confirmation = chosen
+                }
+                if let preset = allowed.builtIn {
+                    BuiltInCard(group: preset, access: access, setEnabled: store.setBuiltIn) { sheet = .license }
                 }
                 HStack(spacing: 10) {
                     action("Thêm tên miền", "plus.circle.fill") {
+                        activeOnly = false
                         sheet = .domains(store.book.addTarget, nil)
                     }
-                    action("Tạo nhóm", "folder.badge.plus") { sheet = .group(nil) }
+                    action("Tạo nhóm", "folder.badge.plus") { activeOnly = false; sheet = .group(nil) }
+                    action("Sao lưu", "externaldrive.fill") { sheet = .backup }
                 }
                 HStack {
-                    Text("Nhóm chặn").font(.system(.title3, design: .rounded, weight: .bold))
-                    Text("\(store.book.groups.count)").font(.caption.bold()).foregroundStyle(Palette.tint)
+                    Text("Nhóm cá nhân").font(.system(.title3, design: .rounded, weight: .bold))
+                    Text("\(filtered.count)").font(.caption.bold()).foregroundStyle(Palette.tint)
                         .padding(.horizontal, 9).padding(.vertical, 4)
                         .background(Palette.tint.opacity(0.12), in: Capsule())
                     Spacer()
                     if !store.book.personal.isEmpty && query.isEmpty {
-                        Button(folded.count == 0 ? "Thu gọn" : "Mở tất cả") {
+                        Button(folded.isEmpty ? "Thu gọn" : "Mở tất cả") {
                             withAnimation(.easeInOut(duration: 0.2)) {
                                 folded = folded.isEmpty ? Set(store.book.personal.map(\.id)) : []
                             }
                         }.font(.subheadline)
                     }
                 }.padding(.top, 6)
-                if !store.book.personal.isEmpty || !query.isEmpty {
+                if !store.book.personal.isEmpty || !query.isEmpty || activeOnly {
                     HStack(spacing: 9) {
                         Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                         TextField("Tìm nhóm hoặc tên miền", text: $search)
@@ -182,58 +198,62 @@ struct Dashboard: View {
                             Button { search = "" } label: { Image(systemName: "xmark.circle.fill") }
                                 .accessibilityLabel("Xóa tìm kiếm")
                         }
+                        Button { activeOnly.toggle() } label: {
+                            Image(systemName: activeOnly ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                                .font(.title3).frame(width: 32, height: 44)
+                        }.accessibilityLabel(activeOnly ? "Hiện mọi nhóm" : "Chỉ hiện nhóm đang chọn")
                     }
                     .padding(.horizontal, 14).frame(minHeight: 46)
                     .background(Palette.panel, in: RoundedRectangle(cornerRadius: 15))
                 }
-                if filtered.isEmpty {
-                    VStack(spacing: 12) {
-                        Image(systemName: "folder.badge.questionmark").font(.largeTitle).foregroundStyle(.secondary)
-                        Text(store.book.groups.isEmpty ? "Chưa có nhóm chặn" : "Không có kết quả").font(.headline)
-                        if store.book.groups.isEmpty {
-                            Button("Tạo nhóm đầu tiên") { sheet = .group(nil) }
-                        } else { Button("Xóa tìm kiếm") { search = "" } }
+                if activeOnly {
+                    Button { activeOnly = false } label: {
+                        Label("Đang chọn", systemImage: "xmark.circle.fill").font(.footnote.bold())
+                            .padding(9).background(Palette.tint.opacity(0.12), in: Capsule())
                     }
-                    .frame(maxWidth: .infinity).padding(28)
+                }
+                if filtered.isEmpty {
+                    VStack(spacing: 10) {
+                        Image(systemName: "folder.badge.plus").font(.title).foregroundStyle(Palette.tint)
+                        Text(store.book.personal.isEmpty ? "Danh sách riêng của bạn" : "Không có kết quả").font(.headline)
+                        if store.book.personal.isEmpty {
+                            Text("Tạo nhóm để chặn các tên miền riêng mà không cần key.")
+                                .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                            Button("Tạo nhóm đầu tiên") { activeOnly = false; sheet = .group(nil) }
+                        } else { Button("Xóa bộ lọc") { search = ""; activeOnly = false } }
+                    }
+                    .frame(maxWidth: .infinity).padding(20)
                     .background(Palette.panel, in: RoundedRectangle(cornerRadius: 20))
                 }
                 ForEach(filtered) { group in
-                    if group.isBuiltIn {
-                        BuiltInCard(group: group, setEnabled: store.setBuiltIn)
-                    } else {
-                        GroupCard(store: store, group: group, query: query,
-                                  expanded: !query.isEmpty || !folded.contains(group.id),
-                                  fold: {
-                            if !query.isEmpty { search = ""; folded.insert(group.id); return }
-                            withAnimation(.easeInOut(duration: 0.2)) {
-                                if !folded.insert(group.id).inserted { folded.remove(group.id) }
-                            }
-                        }, edit: { sheet = $0 }, deleteGroup: { deleting = group },
-                                  deleteRule: { removing = (group.id, $0); showRemove = true })
-                    }
+                    GroupCard(unlocked: access.unlocked, store: store, group: group, query: query,
+                              expanded: !query.isEmpty || !folded.contains(group.id),
+                              fold: {
+                        if !query.isEmpty { search = ""; folded.insert(group.id); return }
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            if !folded.insert(group.id).inserted { folded.remove(group.id) }
+                        }
+                    }, edit: { sheet = $0 }, deleteGroup: { deleting = group },
+                       deleteRule: { removing = (group.id, $0); showRemove = true })
                 }
-                Text(store.book.personal.isEmpty
-                    ? "Nhấn Tạo nhóm để quản lý danh sách tên miền riêng."
-                    : "Chọn nhóm và tên miền cần chặn. Quy tắc của miền cha bao gồm cả các miền con.")
-                    .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4)
-                Button { sheet = .backup } label: {
-                    Label("Sao lưu và khôi phục", systemImage: "externaldrive.fill")
-                        .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44)
+                if !store.book.personal.isEmpty {
+                    Text("Mỗi quy tắc bao gồm cả miền con. Dùng nút … để quản lý nhóm.")
+                        .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4)
                 }
             }
             .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 28)
             .frame(maxWidth: 680).frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
-        .refreshable { await vpn.refresh() }
+        .refreshable { await vpn.refresh(); await access.refresh(force: true) }
         .background(Palette.page.ignoresSafeArea())
         .safeAreaInset(edge: .bottom, spacing: 0) { feedback }
         .safeAreaInset(edge: .bottom) {
             if vpn.status == .connected && vpn.hasChanges(chosen) && !vpn.busy {
                 Button {
-                    if chosen.isEmpty { vpn.stop() } else { confirmation = chosen }
+                    if chosen.domains.isEmpty { vpn.stop() } else { confirmation = chosen }
                 } label: {
-                    Label(chosen.isEmpty ? "Không còn quy tắc · Tắt VPN" : "Áp dụng thay đổi",
+                    Label(chosen.domains.isEmpty ? "Không còn quy tắc · Tắt VPN" : "Áp dụng thay đổi",
                           systemImage: "arrow.triangle.2.circlepath")
                         .font(.headline).foregroundStyle(Palette.ink)
                         .frame(maxWidth: 580, minHeight: 52)
@@ -272,11 +292,13 @@ struct Dashboard: View {
 
     private func action(_ title: String, _ symbol: String, _ perform: @escaping () -> Void) -> some View {
         Button(action: perform) {
-            Label(title, systemImage: symbol)
-                .font(.subheadline.weight(.semibold)).multilineTextAlignment(.center)
-                .padding(.horizontal, 5).padding(.vertical, 9)
-                .frame(maxWidth: .infinity, minHeight: 53)
-                .background(Palette.panel, in: RoundedRectangle(cornerRadius: 16))
+            VStack(spacing: 8) {
+                Image(systemName: symbol).font(.title3)
+                Text(title).font(.caption.weight(.semibold)).foregroundStyle(.primary)
+                    .lineLimit(1).minimumScaleFactor(0.75)
+            }
+            .padding(.horizontal, 3).frame(maxWidth: .infinity, minHeight: 74)
+            .background(Palette.panel, in: RoundedRectangle(cornerRadius: 19))
         }
     }
 }
@@ -298,70 +320,86 @@ private struct StatusPanel: View {
         }
     }
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var pulse = false
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            HStack(spacing: 14) {
-                VStack(alignment: .leading, spacing: 9) {
-                    HStack(spacing: 7) {
-                        Circle().fill(live ? Palette.mint : Color.white.opacity(0.6)).frame(width: 8, height: 8)
-                        Text("DNS CỤC BỘ").font(.caption.bold()).tracking(1.5)
-                    }.foregroundStyle(Palette.mint)
+        VStack(spacing: 16) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "network")
+                        Text("DNS CỤC BỘ").tracking(1.2)
+                    }.font(.caption.bold()).foregroundStyle(Palette.mint)
                     Text(title).font(.system(.title2, design: .rounded, weight: .bold))
                         .fixedSize(horizontal: false, vertical: true)
+                    Text(live ? "Chạm để ngắt kết nối" : selected > 0 ? "Chạm nút nguồn để bật" : "Chọn nhóm để bắt đầu")
+                        .font(.caption).foregroundStyle(.white.opacity(0.82))
                 }
                 Spacer(minLength: 0)
-                Button {
-                    if vpn.canStop { vpn.stop() }
-                    else if !vpn.loaded { Task { await vpn.refresh() } }
-                    else { start() }
-                } label: {
-                    Image(systemName: vpn.loaded ? "power" : "arrow.clockwise")
-                        .font(.system(size: 26, weight: .semibold))
-                        .foregroundStyle(Palette.ink).frame(width: 62, height: 62)
-                        .background(live ? Palette.mint : Color.white, in: Circle())
-                        .overlay(Circle().stroke(.white.opacity(0.22), lineWidth: 1).padding(-6))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(vpn.canStop ? "Tắt bộ lọc" : vpn.loaded ? "Bật bộ lọc" : "Thử lại")
-                .accessibilityIdentifier("vpnPower")
-                .disabled(vpn.busy || vpn.status == .disconnecting || (vpn.loaded && !vpn.canStop && selected == 0))
-                .padding(6)
-            }
-            Divider().overlay(.white.opacity(0.18))
-            HStack(alignment: .top, spacing: 6) {
+                power
+            }.padding(.horizontal, 6).padding(.top, 5)
+            HStack(spacing: 6) {
                 metric("\(groupCount)", "Nhóm chọn")
+                Divider().frame(height: 25).overlay(.white.opacity(0.14))
                 metric("\(selected)", "Tên miền")
+                Divider().frame(height: 25).overlay(.white.opacity(0.14))
                 metric(vpn.counts.map { $0.blocked.formatted() } ?? "–", "Đã chặn")
-            }
-            if live && (vpn.counts == nil || vpn.needsRestart || (vpn.counts?.writeErrors ?? 0) > 0) {
+            }.padding(.vertical, 12).background(.black.opacity(0.18), in: RoundedRectangle(cornerRadius: 19))
+            if live && (vpn.counts == nil || vpn.needsRestart || vpn.counts?.presetEnded == true || (vpn.counts?.writeErrors ?? 0) > 0) {
                 Text(vpn.label).font(.footnote)
-            } else if selected == 0 && !live {
-                Text("Chọn ít nhất một tên miền để bật bộ lọc.").font(.footnote)
             }
         }
-        .foregroundStyle(.white)
-        .padding(21)
+        .foregroundStyle(.white).padding(15)
         .background {
             ZStack {
-                LinearGradient(colors: [Palette.ink, Palette.deep], startPoint: .topLeading, endPoint: .bottomTrailing)
-                GeometryReader { proxy in
-                    ZStack {
-                        ForEach(0..<4, id: \.self) { index in
-                            Circle().stroke(Palette.mint.opacity(0.11), lineWidth: 1)
-                                .frame(width: CGFloat(116 + 45 * index), height: CGFloat(116 + 45 * index))
-                        }
-                    }.position(x: proxy.size.width - 58, y: 58)
+                LinearGradient(colors: [Palette.ink, Color(red: 0.03, green: 0.24, blue: 0.32), Palette.deep],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                Canvas { context, size in
+                    for row in 0..<14 {
+                        let y = CGFloat(row) * 6
+                        var path = Path()
+                        path.move(to: CGPoint(x: size.width * 0.26, y: size.height + y))
+                        path.addCurve(to: CGPoint(x: size.width + 12, y: y - 54),
+                            control1: CGPoint(x: size.width * 0.70, y: size.height * 0.48 + y),
+                            control2: CGPoint(x: size.width * 0.77, y: size.height * 0.86 - y))
+                        context.stroke(path, with: .color(Palette.mint.opacity(0.13)), lineWidth: 0.9)
+                    }
                 }.accessibilityHidden(true)
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .shadow(color: Palette.ink.opacity(0.12), radius: 10, y: 6)
+        .clipShape(RoundedRectangle(cornerRadius: 29, style: .continuous))
+        .shadow(color: Palette.ink.opacity(0.14), radius: 12, y: 6)
     }
+
+    private var power: some View {
+        Button {
+            if vpn.canStop { vpn.stop() }
+            else if !vpn.loaded { Task { await vpn.refresh() } }
+            else { start() }
+        } label: {
+            ZStack {
+                Circle().fill(Palette.mint.opacity(live ? 0.18 : 0.08))
+                Circle().stroke(Palette.mint.opacity(0.42), lineWidth: 1)
+                    .scaleEffect(pulse && live && !reduceMotion ? 1.08 : 0.95)
+                Circle().stroke(Palette.mint.opacity(0.48), lineWidth: 2).padding(8)
+                Circle().fill(live ? Palette.mint : Color.white).padding(14)
+                    .shadow(color: Palette.mint.opacity(live ? 0.5 : 0.1), radius: 12)
+                Image(systemName: vpn.loaded ? "power" : "arrow.clockwise")
+                    .font(.system(size: 29, weight: .semibold)).foregroundStyle(Palette.ink)
+            }.frame(width: 100, height: 100)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(vpn.canStop ? "Tắt bộ lọc" : vpn.loaded ? "Bật bộ lọc" : "Thử lại")
+        .accessibilityIdentifier("vpnPower")
+        .disabled(vpn.busy || vpn.status == .disconnecting || (vpn.loaded && !vpn.canStop && selected == 0))
+        .onAppear { if !reduceMotion { withAnimation(.easeInOut(duration: 1.7).repeatForever()) { pulse = true } } }
+    }
+
     private func metric(_ value: String, _ label: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(value).font(.system(.title2, design: .rounded, weight: .semibold)).monospacedDigit()
+        VStack(spacing: 4) {
+            Text(value).font(.system(.title3, design: .rounded, weight: .bold)).monospacedDigit()
                 .minimumScaleFactor(0.65).lineLimit(1)
-            Text(label).font(.caption).foregroundStyle(.white.opacity(0.8))
-        }.frame(maxWidth: .infinity, alignment: .leading)
+            Text(label).font(.caption).foregroundStyle(.white.opacity(0.85))
+        }.frame(maxWidth: .infinity)
     }
 }

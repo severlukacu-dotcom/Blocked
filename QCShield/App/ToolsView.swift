@@ -2,6 +2,9 @@ import SwiftUI
 import NetworkExtension
 
 struct ToolsView: View {
+    let openLicense: () -> Void
+    @ObservedObject var access: LicenseStore
+    private var allowed: RuleBook { store.book.permitted(access.unlocked) }
     @ObservedObject var vpn: TunnelManager
     @ObservedObject var store: GroupStore
     @Environment(\.dismiss) private var dismiss
@@ -11,6 +14,11 @@ struct ToolsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section("Kích hoạt") {
+                    Button(action: openLicense) {
+                        Label(BlockGroup.builtInName, systemImage: "key.fill")
+                    }
+                }
                 Section("Nhóm cá nhân") {
                     NavigationLink {
                         BackupView(store: store)
@@ -27,7 +35,7 @@ struct ToolsView: View {
 
                 Section {
                     Label(vpn.label, systemImage: "network")
-                    if vpn.hasChanges(store.book.active) {
+                    if vpn.hasChanges(FilterSelection(allowed)) {
                         Text("Có thay đổi chưa áp dụng. Quay lại màn hình chính để cập nhật VPN.")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
@@ -72,10 +80,10 @@ struct ToolsView: View {
 
     @ViewBuilder private var lookup: some View {
         if let host = Hostname.normalize(input) {
-            if store.book.coverageLabel(for: host) != nil {
+            if allowed.coverageLabel(for: host) != nil {
                 Label("Khớp nhóm đang chọn", systemImage: "checkmark.shield.fill")
                     .foregroundStyle(Palette.tint)
-                ForEach(store.book.groups.filter { g in
+                ForEach(allowed.groups.filter { g in
                     g.enabled && g.selected.contains { host == $0 || host.hasSuffix("." + $0) }
                 }) { group in Label(group.name, systemImage: group.symbol).font(.subheadline) }
             } else {

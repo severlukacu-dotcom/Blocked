@@ -55,7 +55,7 @@ class PacketTests(unittest.TestCase):
     def test_group_management(self):
         source = "\\n".join(path.read_text() for path in (ROOT / "App").glob("*.swift"))
         for key in ["GroupEditor", "DomainEditor", "Thêm tên miền", "Tạo nhóm", "Xóa nhóm",
-                    "entry.host", "Áp dụng thay đổi", "store.book.active", "Kiểm tra DNS"]:
+                    "entry.host", "Áp dụng thay đổi", "store.book.permitted(access.unlocked)", "Kiểm tra DNS"]:
             self.assertIn(key, source)
         for legacy in ("SessionLimit", "expiresAt", "Hẹn giờ", "QCShieldSessionMinutes"):
             for folder in ("App", "Tunnel", "Shared"):
