@@ -37,6 +37,27 @@ enum PolicyTests {
         disabled["includeSubdomains"] = false
         precondition(Policy(disabled, rules: file) == nil)
 
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        precondition(SessionLimit.from(options: nil) == .unlimited)
+        precondition(SessionLimit.from(options: [SessionLimit.option: NSNumber(value: -1)]) == .unlimited)
+        precondition(Policy.configuration[SessionLimit.option] == nil)
+        for value in [0, 15, 30, 60] {
+            let limit = SessionLimit.from(options: [SessionLimit.option: NSNumber(value: value)])
+            precondition(limit.rawValue == value)
+            var timed = DNSStats()
+            timed.expiresAt = limit.deadline(from: start)
+            let restored = try JSONDecoder().decode(DNSStats.self, from: JSONEncoder().encode(timed))
+            if value == 0 {
+                precondition(restored.expiresAt == nil && !restored.isExpired(at: .distantFuture))
+            } else {
+                let end = start.addingTimeInterval(Double(value * 60))
+                precondition(!restored.isExpired(at: end.addingTimeInterval(-0.1)))
+                precondition(restored.isExpired(at: end))
+                precondition(restored.isExpired(at: end.addingTimeInterval(3600)))
+            }
+        }
+        print("Session expiry checks passed for unlimited, 15, 30 and 60 minutes")
+
         let filter = DNSFilter(policy: policy)
         let matches = names + names.map { "srv." + $0 } + names.map { "a.B." + $0.uppercased() }
         let controls = ["apple.com", "itunes.apple.com", "other.apple.com", "example.org",

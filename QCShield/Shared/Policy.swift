@@ -44,10 +44,33 @@ struct Policy {
     }
 }
 
+/// A session limit is passed at startup only, never written to VPN preferences.
+enum SessionLimit: Int, CaseIterable, Identifiable {
+    case unlimited = 0, quarterHour = 15, halfHour = 30, hour = 60
+    static let option = "QCShieldSessionMinutes"
+    var id: Int { rawValue }
+    var label: String { self == .unlimited ? "Không hẹn giờ" : "\(rawValue) phút" }
+
+    static func from(options: [String: NSObject]?) -> SessionLimit {
+        let value = (options?[option] as? NSNumber)?.intValue ?? 0
+        return SessionLimit(rawValue: value) ?? .unlimited
+    }
+
+    func deadline(from date: Date) -> Date? {
+        self == .unlimited ? nil : date.addingTimeInterval(Double(rawValue * 60))
+    }
+}
+
 /// Counters are scoped to one tunnel session. No history of hostnames is kept.
 struct DNSStats: Codable {
     static let snapshot = Data("stats.v2".utf8)
     static let beginTest = Data("test.v2".utf8)
+    var expiresAt: Date?
+    func isExpired(at date: Date) -> Bool {
+        guard let end = expiresAt else { return false }
+        return date >= end
+    }
+
     var blocked = 0
     var writeErrors = 0
     var testName: String?

@@ -7,6 +7,35 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     private var generation = 0
     private var filter: DNSFilter?
     private var stats = DNSStats()
+    private var expiryWork: DispatchWorkItem?
+
+    // A delayed callback from a stopped session must never end a new one.
+    private func scheduleExpiry(_ token: Int) {
+        expiryWork?.cancel()
+        expiryWork = nil
+        guard let date = stats.expiresAt else { return }
+        let item = DispatchWorkItem { [weak self] in
+            guard let self = self, self.generation == token else { return }
+            if !self.expireIfNeeded() { self.scheduleExpiry(token) }
+        }
+        expiryWork = item
+        queue.asyncAfter(wallDeadline: .now() + max(0.05, date.timeIntervalSinceNow), execute: item)
+    }
+
+    @discardableResult
+    private func expireIfNeeded() -> Bool {
+        guard filter != nil, stats.isExpired(at: Date()) else { return false }
+        generation += 1
+        expiryWork?.cancel()
+        expiryWork = nil
+        filter = nil
+        cancelTunnelWithError(nil)
+        return true
+    }
+
+    override func wake() {
+        queue.async { self.expireIfNeeded() }
+    }
 
     override func startTunnel(options: [String: NSObject]?,
                               completionHandler: @escaping (Error?) -> Void) {
@@ -16,6 +45,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                 [NSLocalizedDescriptionKey: "Hãy tắt VPN và bật lại Block My iPhone trong QCShield để cập nhật cấu hình."]))
             return
         }
+        let limit = SessionLimit.from(options: options)
         let address = "192.0.2.53"
         let settings = NEPacketTunnelNetworkSettings(tunnelRemoteAddress: "192.0.2.1")
         let ip = NEIPv4Settings(addresses: ["192.0.2.2"], subnetMasks: ["255.255.255.255"])
@@ -32,6 +62,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                 self.generation += 1
                 self.filter = DNSFilter(policy: policy)
                 self.stats = DNSStats()
+                self.stats.expiresAt = limit.deadline(from: Date())
+                self.scheduleExpiry(self.generation)
                 self.read(self.generation)
                 completionHandler(nil)
             }
@@ -42,6 +74,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                              completionHandler: @escaping () -> Void) {
         queue.async {
             self.generation += 1
+            self.expiryWork?.cancel()
+            self.expiryWork = nil
             self.filter = nil
             self.stats = DNSStats()
             completionHandler()
@@ -51,7 +85,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     override func handleAppMessage(_ messageData: Data,
                                    completionHandler: ((Data?) -> Void)? = nil) {
         queue.async {
-            guard let filter = self.filter else { completionHandler?(nil); return }
+            guard !self.expireIfNeeded(), let filter = self.filter else { completionHandler?(nil); return }
             if messageData == DNSStats.beginTest {
                 self.stats.beginTest(in: filter.policy)
             } else if messageData != DNSStats.snapshot {
@@ -66,7 +100,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         packetFlow.readPackets { [weak self] packets, families in
             guard let self = self else { return }
             self.queue.async {
-                guard self.generation == token, let filter = self.filter else { return }
+                guard self.generation == token, !self.expireIfNeeded(), let filter = self.filter else { return }
                 for (packet, family) in zip(packets, families) where family.int32Value == AF_INET {
                     guard let result = filter.answer([UInt8](packet)) else { continue }
                     let written = self.packetFlow.writePackets([result.packet], withProtocols: [family])

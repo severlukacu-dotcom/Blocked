@@ -13,12 +13,14 @@ private struct Dashboard: View {
     @StateObject private var manager = TunnelManager()
     @Environment(\.scenePhase) private var phase
     @State private var confirmStart = false
+    @State private var limit: SessionLimit = .unlimited
     @State private var details = false
     private let accent = Color(red: 0.02, green: 0.50, blue: 0.44)
 
     private var toggle: Binding<Bool> {
         Binding(get: { manager.canStop }, set: { enabled in
             if enabled && manager.editable {
+                limit = .unlimited
                 confirmStart = true
             } else if !enabled && manager.canStop {
                 manager.stop()
@@ -53,6 +55,30 @@ private struct Dashboard: View {
                     .accessibilityIdentifier("blockMyIPhone")
                     .disabled(manager.busy || (!manager.editable && !manager.canStop))
                     .padding(20)
+                    if manager.status == .connected, let end = manager.counts?.expiresAt {
+                        Divider().padding(.horizontal, 20)
+                        TimelineView(.periodic(from: .now, by: 1)) { context in
+                            HStack(spacing: 8) {
+                                Image(systemName: "timer")
+                                    .foregroundStyle(accent)
+                                    .accessibilityHidden(true)
+                                if context.date < end {
+                                    Text("Tự tắt sau")
+                                    Spacer()
+                                    Text(timerInterval: context.date...end, countsDown: true)
+                                        .monospacedDigit()
+                                        .fontWeight(.semibold)
+                                        .multilineTextAlignment(.trailing)
+                                } else {
+                                    Text("Đang tắt theo hẹn giờ…")
+                                }
+                            }
+                            .font(.subheadline)
+                            .accessibilityElement(children: .combine)
+                            .padding(.horizontal, 20)
+                            .padding(.vertical, 16)
+                        }
+                    }
                 }
                 .background(Color(uiColor: .secondarySystemGroupedBackground))
                 .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
@@ -82,11 +108,10 @@ private struct Dashboard: View {
             .onReceive(Timer.publish(every: 3, on: .main, in: .common).autoconnect()) { _ in
                 if phase == .active { manager.updateCounts() }
             }
-            .alert("Bật \(Policy.title)?", isPresented: $confirmStart) {
-                Button("Hủy", role: .cancel) {}
-                Button("Bật cả nhóm") { Task { await manager.start() } }
-            } message: {
-                Text("Bộ lọc chặn cả tên miền con. Thao tác này có thể làm gián đoạn Tìm, thông báo, đồng bộ iCloud, Chuyển tiếp bảo mật, đăng nhập Apple và VPN khác.")
+            .sheet(isPresented: $confirmStart) {
+                StartSheet(limit: $limit, manager: manager)
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
             }
             .alert("QCShield", isPresented: Binding(get: { manager.message != nil && !details },
                                                     set: { if !$0 { manager.message = nil } })) {
@@ -97,6 +122,75 @@ private struct Dashboard: View {
             } message: { Text(manager.message ?? "") }
         }
         .tint(accent)
+    }
+}
+
+private struct StartSheet: View {
+    @Binding var limit: SessionLimit
+    @ObservedObject var manager: TunnelManager
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    Label("Hẹn giờ tự tắt", systemImage: "timer")
+                        .font(.headline)
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 10) {
+                        ForEach(SessionLimit.allCases) { choice in
+                            Button {
+                                limit = choice
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Text(choice.label).font(.subheadline.weight(.medium))
+                                    Spacer(minLength: 0)
+                                    Image(systemName: limit == choice ? "checkmark.circle.fill" : "circle")
+                                        .accessibilityHidden(true)
+                                        .foregroundStyle(limit == choice ? Color.accentColor : Color.secondary)
+                                }
+                                .foregroundStyle(.primary)
+                                .padding(.horizontal, 12)
+                                .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
+                                .background(limit == choice ? Color.accentColor.opacity(0.12) :
+                                                Color(uiColor: .secondarySystemBackground),
+                                            in: RoundedRectangle(cornerRadius: 14))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(limit == choice ? .isSelected : [])
+                        }
+                    }
+                    Text("Chặn cả tên miền con có thể làm gián đoạn Tìm, thông báo, đồng bộ iCloud, Chuyển tiếp bảo mật, đăng nhập Apple và VPN khác.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 12)
+            }
+            .safeAreaInset(edge: .bottom) {
+                Button {
+                    let selected = limit
+                    dismiss()
+                    Task { await manager.start(limit: selected) }
+                } label: {
+                    Text(limit == .unlimited ? "Bật cả nhóm" : "Bật trong \(limit.rawValue) phút")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity, minHeight: 36)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(!manager.editable)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 10)
+                .background(.regularMaterial)
+            }
+            .navigationTitle(Policy.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Hủy") { dismiss() }
+                }
+            }
+        }
     }
 }
 
@@ -126,6 +220,14 @@ private struct HelpView: View {
                             .foregroundStyle(.secondary)
                     } else {
                         Text("Bật Block My iPhone trên màn hình chính, sau đó quay lại để kiểm tra.")
+                    }
+                }
+                Section("Hẹn giờ") {
+                    Text("Chọn thời lượng mỗi khi bật từ QCShield. Đồng hồ bắt đầu khi VPN kết nối. Bạn luôn có thể tắt sớm bằng công tắc. Nếu thiết bị ngủ, tiện ích kiểm tra lại hạn khi thức dậy.")
+                    if let end = manager.counts?.expiresAt {
+                        LabeledContent("Dự kiến tự tắt") {
+                            Text(end, style: .time).monospacedDigit()
+                        }
                     }
                 }
                 Section("Khi bật") {

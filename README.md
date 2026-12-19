@@ -16,12 +16,18 @@ QCShield dùng VPN cục bộ để lọc một nhóm truy vấn DNS trên iPhon
 
 Cách thử trên thiết bị cá nhân bằng Xcode là mở [QCShield.xcodeproj](QCShield/QCShield.xcodeproj), đặt `QC_BUNDLE_ID` của project thành mã riêng, chọn cùng một Apple Developer Team cho hai target, bật ký tự động và kiểm tra quyền Packet Tunnel trên cả hai. Chọn iPhone và chạy scheme **QCShield**. Nếu dùng bản Development, bật Chế độ nhà phát triển khi iOS yêu cầu.
 
-1. Nếu nâng cấp từ 1.0 hoặc 1.1, tắt VPN cũ. Mở QCShield, bật **Block My iPhone**, đọc cảnh báo và nhấn **Bật cả nhóm**. Lần đầu cần cho phép iOS thêm cấu hình VPN. Bản 1.2 cần ghi lại cấu hình ngay trong ứng dụng để áp dụng phạm vi mới.
+1. Nếu nâng cấp từ 1.0 hoặc 1.1, tắt VPN cũ. Mở QCShield, bật **Block My iPhone**, chọn thời lượng, đọc cảnh báo và xác nhận. Lần đầu cần cho phép iOS thêm cấu hình VPN.
 2. Bộ lọc chặn cả 11 tên miền lẫn miền con của chúng. Màn hình chính vẫn chỉ có một công tắc. Bộ đếm thể hiện số phản hồi chặn được chuyển cho iOS trong phiên hiện tại.
 3. Mở **ⓘ → Kiểm tra DNS** để thử bộ lọc. Ứng dụng yêu cầu iOS phân giải một tên miền con ngẫu nhiên và đối chiếu với phản hồi do tiện ích gửi. Phép thử không mở trang web và không cộng vào bộ đếm. Nếu DNS đi ngoài VPN, máy chủ DNS của mạng có thể nhận tên thử.
 4. Để dừng, tắt công tắc hoặc tắt VPN trong Cài đặt. Nếu cần, mở **ⓘ → Gỡ cấu hình VPN QCShield** sau khi ngắt kết nối.
 
 Danh sách tên miền không hiện trong giao diện. Phần mở rộng VPN đọc dữ liệu từ tài nguyên đi kèm. Danh sách vẫn có thể đọc được trong mã nguồn và gói IPA.
+
+## Hẹn giờ tự tắt trong bản 1.3
+
+Khi bật công tắc, bạn có thể chọn **15 phút**, **30 phút**, **60 phút** hoặc **Không hẹn giờ**. Mỗi lần bật mặc định chọn **Không hẹn giờ**. Thời lượng chỉ áp dụng cho phiên vừa bật từ QCShield. Nếu bật VPN trực tiếp từ Cài đặt thì không có hẹn giờ.
+
+Thời gian bắt đầu tính khi VPN kết nối. Màn hình chính hiển thị thời gian còn lại và mục **ⓘ** hiển thị giờ dự kiến kết thúc. Để dừng sớm, tắt công tắc. Tiện ích VPN quản lý hẹn giờ độc lập với màn hình ứng dụng. Nếu iOS tạm dừng tiện ích khi máy ngủ, tiện ích kiểm tra lại hạn khi thức dậy. Thay đổi giờ hệ thống có thể ảnh hưởng thời điểm kết thúc.
 
 ## Khi VPN đã bật nhưng dịch vụ vẫn hoạt động
 

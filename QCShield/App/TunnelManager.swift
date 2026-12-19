@@ -151,7 +151,7 @@ final class TunnelManager: ObservableObject {
         }
     }
 
-    func start() async {
+    func start(limit: SessionLimit = .unlimited) async {
         guard editable else { return }
         busy = true
         defer { busy = false; updateStatus() }
@@ -171,7 +171,13 @@ final class TunnelManager: ObservableObject {
             try await manager.saveToPreferences()
             installed = true
             try await manager.loadFromPreferences()
-            try manager.connection.startVPNTunnel()
+            if limit == .unlimited {
+                try manager.connection.startVPNTunnel()
+            } else {
+                try manager.connection.startVPNTunnel(options: [
+                    SessionLimit.option: NSNumber(value: limit.rawValue)
+                ])
+            }
         } catch {
             message = "Không bật được bộ lọc. Hãy cấp quyền VPN và kiểm tra chữ ký của app cùng tiện ích Tunnel.\n\(error.localizedDescription)"
         }
