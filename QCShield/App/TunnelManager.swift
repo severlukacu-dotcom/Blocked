@@ -11,6 +11,11 @@ final class TunnelManager: ObservableObject {
     @Published var message: String?
     @Published private(set) var counts: DNSStats?
     @Published private(set) var needsRestart = false
+    @Published private(set) var applied: [String] = []
+
+    func hasChanges(_ domains: [String]) -> Bool {
+        canStop && (needsRestart || applied != domains)
+    }
     @Published private(set) var testing = false
     @Published private(set) var testResult: String?
     private var testID: UUID?
@@ -28,7 +33,7 @@ final class TunnelManager: ObservableObject {
         if !loaded { return "Chưa đọc cấu hình" }
         switch status {
         case .connected:
-            if needsRestart { return "Cấu hình cũ · Tắt rồi bật lại" }
+            if needsRestart { return "Cấu hình cũ · Cần áp dụng lại" }
             guard let counts = counts else { return "VPN đã bật · Chưa đọc được bộ đếm" }
             if counts.writeErrors > 0 { return "Có lỗi phản hồi DNS · Xem thông tin" }
             if counts.blocked == 0 { return "VPN đã bật · Chưa ghi nhận truy vấn bị chặn" }
@@ -43,6 +48,8 @@ final class TunnelManager: ObservableObject {
         status = current?.connection.status ?? .invalid
         let proto = current?.protocolConfiguration as? NETunnelProviderProtocol
         needsRestart = canStop && !Policy.isCurrent(proto?.providerConfiguration)
+        let selected = proto?.providerConfiguration?["domains"] as? [String] ?? []
+        applied = canStop ? selected.sorted() : []
         if status != .connected || needsRestart {
             counts = nil
             testID = nil
@@ -108,7 +115,7 @@ final class TunnelManager: ObservableObject {
         request(DNSStats.beginTest) { [weak self] snapshot in
             guard let self = self, self.testID == id else { return }
             guard let name = snapshot?.testName else {
-                self.finishTest(id, "Chưa liên lạc được với tiện ích VPN. Hãy tắt rồi bật lại trong QCShield.")
+                self.finishTest(id, "Không tạo được truy vấn thử. Kiểm tra VPN và bảo đảm danh sách có tên miền đủ ngắn.")
                 return
             }
             // Ask the iOS resolver, without opening a connection. A DNS error
@@ -137,6 +144,13 @@ final class TunnelManager: ObservableObject {
     }
 
     func refresh() async {
+        #if targetEnvironment(simulator)
+        // Simulators can show and edit the offline library without VPN permissions.
+        if ProcessInfo.processInfo.arguments.contains("-PreviewDashboard") {
+            loaded = true
+            return
+        }
+        #endif
         guard !busy else { return }
         busy = true
         defer { busy = false }
@@ -151,33 +165,42 @@ final class TunnelManager: ObservableObject {
         }
     }
 
-    func start(limit: SessionLimit = .unlimited) async {
-        guard editable else { return }
+    func start(domains: [String]) async {
+        guard loaded, !busy, editable || status == .connected else { return }
+        let configuration = Policy.configuration(for: domains)
+        guard Policy(configuration) != nil else {
+            message = "Hãy chọn ít nhất một tên miền hợp lệ."
+            return
+        }
         busy = true
         defer { busy = false; updateStatus() }
         do {
             let manager = try await fetch() ?? NETunnelProviderManager()
             current = manager
-            guard [.invalid, .disconnected].contains(manager.connection.status) else { return }
+            if manager.connection.status == .connected {
+                manager.connection.stopVPNTunnel()
+                for _ in 0..<60 {
+                    if [.invalid, .disconnected].contains(manager.connection.status) { break }
+                    try await Task.sleep(nanoseconds: 150_000_000)
+                }
+            }
+            guard [.invalid, .disconnected].contains(manager.connection.status) else {
+                message = "VPN đang chuyển trạng thái. Hãy chờ vài giây rồi thử lại."
+                return
+            }
             let proto = NETunnelProviderProtocol()
             proto.providerBundleIdentifier = extensionID
             proto.serverAddress = "QCShield DNS"
-            proto.providerConfiguration = Policy.configuration
+            proto.providerConfiguration = configuration
             proto.disconnectOnSleep = false
             manager.protocolConfiguration = proto
-            manager.localizedDescription = Policy.title
+            manager.localizedDescription = "QCShield"
             manager.isOnDemandEnabled = false
             manager.isEnabled = true
             try await manager.saveToPreferences()
             installed = true
             try await manager.loadFromPreferences()
-            if limit == .unlimited {
-                try manager.connection.startVPNTunnel()
-            } else {
-                try manager.connection.startVPNTunnel(options: [
-                    SessionLimit.option: NSNumber(value: limit.rawValue)
-                ])
-            }
+            try manager.connection.startVPNTunnel()
         } catch {
             message = "Không bật được bộ lọc. Hãy cấp quyền VPN và kiểm tra chữ ký của app cùng tiện ích Tunnel.\n\(error.localizedDescription)"
         }

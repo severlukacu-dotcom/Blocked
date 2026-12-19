@@ -52,14 +52,15 @@ def reply(packet, limit=4096, rc=3):
     return out.raw[:n]
 
 class PacketTests(unittest.TestCase):
-    def test_single_group_screen(self):
-        screen = (ROOT / "App/QCShieldApp.swift").read_text()
-        self.assertEqual(screen.count("Toggle("), 1)
-        self.assertIn("Text(Policy.title)", screen)
-        for name in DOMAINS:
-            self.assertNotIn(name, screen)
-        for old in ("domainRow(", "Policy.all", "manager.policy", "Chọn hết", "Bỏ chọn"):
-            self.assertNotIn(old, screen)
+    def test_group_management(self):
+        source = "\\n".join(path.read_text() for path in (ROOT / "App").glob("*.swift"))
+        for key in ["GroupEditor", "DomainEditor", "Thêm tên miền", "Tạo nhóm", "Xóa nhóm",
+                    "entry.host", "Áp dụng thay đổi", "store.book.active", "Kiểm tra DNS"]:
+            self.assertIn(key, source)
+        for legacy in ("SessionLimit", "expiresAt", "Hẹn giờ", "Block My iPhone", "QCShieldSessionMinutes"):
+            for folder in ("App", "Tunnel", "Shared"):
+                for path in (ROOT / folder).glob("*.swift"):
+                    self.assertNotIn(legacy, path.read_text())
 
     def test_exact_list(self):
         self.assertEqual(DOMAINS, [

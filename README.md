@@ -2,7 +2,7 @@
 
 [![Build QCShield IPA](https://github.com/severlukacu-dotcom/Blocked/actions/workflows/qcshield.yml/badge.svg)](https://github.com/severlukacu-dotcom/Blocked/actions/workflows/qcshield.yml)
 
-QCShield dùng VPN cục bộ để lọc một nhóm truy vấn DNS trên iPhone và iPad chạy iOS/iPadOS 16 trở lên. Ứng dụng có giao diện tiếng Việt. Màn hình chính có một công tắc **Block My iPhone** cho toàn bộ nhóm. Bộ lọc mặc định tắt và không tự kết nối.
+QCShield dùng VPN cục bộ để lọc một nhóm truy vấn DNS trên iPhone và iPad chạy iOS/iPadOS 16 trở lên. Ứng dụng có giao diện tiếng Việt. Từ bản 1.4, bạn có thể tạo nhiều nhóm, thêm tên miền và chọn quy tắc riêng. Ứng dụng không còn hẹn giờ tự tắt. Bộ lọc mặc định tắt và không tự kết nối.
 
 **Cân nhắc trước khi bật.** Thông báo đẩy, ứng dụng Tìm, đăng nhập Tài khoản Apple, đồng bộ iCloud, Chuyển tiếp bảo mật, thiết lập hoặc cập nhật thiết bị có thể bị gián đoạn. Tránh thử trên thiết bị đang cần nhận thông báo quan trọng. VPN khác có thể bị ngắt khi bật QCShield.
 
@@ -16,18 +16,14 @@ QCShield dùng VPN cục bộ để lọc một nhóm truy vấn DNS trên iPhon
 
 Cách thử trên thiết bị cá nhân bằng Xcode là mở [QCShield.xcodeproj](QCShield/QCShield.xcodeproj), đặt `QC_BUNDLE_ID` của project thành mã riêng, chọn cùng một Apple Developer Team cho hai target, bật ký tự động và kiểm tra quyền Packet Tunnel trên cả hai. Chọn iPhone và chạy scheme **QCShield**. Nếu dùng bản Development, bật Chế độ nhà phát triển khi iOS yêu cầu.
 
-1. Nếu nâng cấp từ 1.0 hoặc 1.1, tắt VPN cũ. Mở QCShield, bật **Block My iPhone**, chọn thời lượng, đọc cảnh báo và xác nhận. Lần đầu cần cho phép iOS thêm cấu hình VPN.
-2. Bộ lọc chặn cả 11 tên miền lẫn miền con của chúng. Màn hình chính vẫn chỉ có một công tắc. Bộ đếm thể hiện số phản hồi chặn được chuyển cho iOS trong phiên hiện tại.
-3. Mở **ⓘ → Kiểm tra DNS** để thử bộ lọc. Ứng dụng yêu cầu iOS phân giải một tên miền con ngẫu nhiên và đối chiếu với phản hồi do tiện ích gửi. Phép thử không mở trang web và không cộng vào bộ đếm. Nếu DNS đi ngoài VPN, máy chủ DNS của mạng có thể nhận tên thử.
-4. Để dừng, tắt công tắc hoặc tắt VPN trong Cài đặt. Nếu cần, mở **ⓘ → Gỡ cấu hình VPN QCShield** sau khi ngắt kết nối.
+1. Mở **QCShield**. Nhóm **Dịch vụ Apple** chứa 11 tên miền gốc. Bạn có thể xem, bỏ chọn, sửa hoặc xóa từng mục. Để chỉ chặn danh sách riêng, tắt nhóm mặc định.
+2. Nhấn **Tạo nhóm** để đặt tên và chọn biểu tượng. Nhấn **Thêm tên miền** để dán một hoặc nhiều tên miền hoặc URL vào nhóm hiện có hoặc tạo nhóm ngay khi thêm. Mỗi mục một dòng hoặc ngăn bằng dấu phẩy hay chấm phẩy. Kiểm tra phần xem trước trước khi lưu.
+3. Ứng dụng chỉ lưu tên máy chủ, bỏ đường dẫn và lọc trùng trong cùng một nhóm. Không dùng IP, địa chỉ có mật khẩu hoặc ký tự đại diện khác ngoài tiền tố `*.`. Chặn miền cha sẽ chặn cả miền con. Bỏ chọn một miền con sẽ không loại trừ nó nếu quy tắc cha vẫn bật.
+4. Tìm theo tên nhóm hoặc tên miền. Nhấn tên nhóm để mở hoặc thu gọn, nút **…** để đổi tên nhóm, chọn hàng loạt, sửa hay xóa. Mục **Công cụ → Tra cứu quy tắc** cho biết tên miền có khớp danh sách đang chọn hay không. Việc tra cứu này diễn ra trên máy.
+5. Nhấn nút nguồn để bật bộ lọc. Xác nhận cảnh báo và cho phép quyền VPN khi iOS yêu cầu. Nếu VPN đang bật, nhấn **Áp dụng thay đổi** sau khi chỉnh sửa để kết nối lại với danh sách mới. Nếu bỏ chọn hết, hãy tắt VPN. Bật trực tiếp từ Cài đặt dùng cấu hình đã áp dụng lần gần nhất.
+6. Mở biểu tượng điều chỉnh ở góc trên bên phải để **Kiểm tra DNS**, xem tổng phản hồi chặn, thêm lại bản sao nhóm mặc định hoặc gỡ cấu hình VPN sau khi tắt. Kiểm tra DNS dùng tên miền con ngẫu nhiên thuộc danh sách đang áp dụng. Nếu truy vấn đi ngoài VPN, máy chủ DNS của mạng có thể nhận tên thử.
 
-Danh sách tên miền không hiện trong giao diện. Phần mở rộng VPN đọc dữ liệu từ tài nguyên đi kèm. Danh sách vẫn có thể đọc được trong mã nguồn và gói IPA.
-
-## Hẹn giờ tự tắt trong bản 1.3
-
-Khi bật công tắc, bạn có thể chọn **15 phút**, **30 phút**, **60 phút** hoặc **Không hẹn giờ**. Mỗi lần bật mặc định chọn **Không hẹn giờ**. Thời lượng chỉ áp dụng cho phiên vừa bật từ QCShield. Nếu bật VPN trực tiếp từ Cài đặt thì không có hẹn giờ.
-
-Thời gian bắt đầu tính khi VPN kết nối. Màn hình chính hiển thị thời gian còn lại và mục **ⓘ** hiển thị giờ dự kiến kết thúc. Để dừng sớm, tắt công tắc. Tiện ích VPN quản lý hẹn giờ độc lập với màn hình ứng dụng. Nếu iOS tạm dừng tiện ích khi máy ngủ, tiện ích kiểm tra lại hạn khi thức dậy. Thay đổi giờ hệ thống có thể ảnh hưởng thời điểm kết thúc.
+Danh sách nhóm và lựa chọn được lưu trong thư mục ứng dụng trên thiết bị. Chỉ các tên miền đang chọn được chuyển vào cấu hình VPN. Thao tác gỡ cấu hình VPN không xóa các nhóm. Nâng cấp từ 1.2 hoặc 1.3 có thể cần tắt rồi bật lại VPN trong QCShield.
 
 ## Khi VPN đã bật nhưng dịch vụ vẫn hoạt động
 
@@ -44,7 +40,7 @@ Lọc DNS không tắt tính năng Tìm và không ngắt kết nối đã mở.
 
 - `NEPacketTunnelProvider` chỉ khai báo tuyến IPv4 `192.0.2.53/32` tới DNS ảo. `NEDNSSettings.matchDomains` giới hạn truy vấn theo các miền trong nhóm. Các miền nằm dưới cùng một miền cha chỉ cần một quy tắc định tuyến.
 - Tên khớp được trả về `NXDOMAIN` ngay trên thiết bị. Quy tắc so khớp không phân biệt hoa thường và kiểm tra ranh giới nhãn. Tên ngoài phạm vi tiếp tục dùng DNS thông thường của iOS. Nếu một truy vấn ngoài phạm vi đến nhầm DNS ảo, tiện ích trả về `REFUSED`.
-- Bản 1.2 bỏ chuyển tiếp DNS qua Cloudflare. Tiện ích chỉ giữ bộ đếm phiên và dữ liệu cho phép thử gần nhất trong bộ nhớ. Không ghi nhật ký các tên miền được truy vấn.
+- Ứng dụng không chuyển tiếp truy vấn đến máy chủ DNS bên ngoài. Tiện ích chỉ giữ bộ đếm phiên và dữ liệu cho phép thử gần nhất trong bộ nhớ. Không ghi nhật ký các tên miền được truy vấn.
 - Bộ lọc xử lý DNS thông thường qua UDP/IPv4, kể cả bản ghi A, AAAA, SVCB và HTTPS. Chưa hỗ trợ DNS qua TCP hoặc gói phân mảnh. IP trực tiếp, DNS riêng và một số dịch vụ hệ thống có thể không đi qua bộ lọc.
 - Đây là bản thử nghiệm trên thiết bị. Apple có [giới hạn về cách dùng Packet Tunnel](https://developer.apple.com/documentation/technotes/tn3120-expected-use-cases-for-network-extension-packet-tunnel-providers). Cần thử trên iPhone thực tế với phiên bản iOS đang dùng.
 
@@ -81,6 +77,8 @@ Trên máy Mac có Xcode, quy trình build còn kiểm tra 168 trường hợp v
 bash QCShield/ci/build.sh
 bash QCShield/ci/package.sh
 ```
+
+GitHub Actions cũng thử mở màn hình chính trên trình giả lập iPhone, chụp giao diện sáng và tối trong artifact **QCShield-Preview** khi có trình giả lập phù hợp. Bước này không kiểm tra kết nối VPN thật.
 
 Kết quả nằm trong `QCShield/build/output/`. Trên iPhone thử nghiệm, kiểm tra một tên có thể phân giải trước khi bật, so sánh với một tên không thuộc danh sách và thử lại sau khi tắt. Dùng trình phân giải của hệ thống. Thử cả Wi-Fi và mạng di động, chờ bộ nhớ đệm hết hạn khi cần.
 

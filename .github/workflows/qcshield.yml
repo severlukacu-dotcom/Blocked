@@ -52,3 +52,15 @@ jobs:
           path: QCShield/build/output/
           if-no-files-found: error
           retention-days: 14
+      - name: Check light and dark dashboards in iOS Simulator
+        id: preview
+        continue-on-error: true
+        timeout-minutes: 6
+        run: bash ci/preview.sh
+      - name: Save dashboard screenshots
+        if: steps.preview.outcome == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: QCShield-Preview
+          path: QCShield/build/screens/
+          retention-days: 7

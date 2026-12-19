@@ -9,252 +9,301 @@ struct QCShieldApp: App {
     }
 }
 
-private struct Dashboard: View {
-    @StateObject private var manager = TunnelManager()
+enum Palette {
+    static let ink = Color(red: 0.045, green: 0.112, blue: 0.178)
+    static let deep = Color(red: 0.025, green: 0.275, blue: 0.31)
+    static let mint = Color(red: 0.44, green: 0.95, blue: 0.78)
+    static let tint = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.26, green: 0.82, blue: 0.70, alpha: 1)
+            : UIColor(red: 0.01, green: 0.43, blue: 0.40, alpha: 1)
+    })
+    static let panel = Color(uiColor: .secondarySystemGroupedBackground)
+    static let page = Color(uiColor: .systemGroupedBackground)
+}
+
+enum Editor: Identifiable {
+    case group(BlockGroup?)
+    case domains(BlockGroup?, DomainRule?)
+    case tools
+    var id: String {
+        switch self {
+        case .group(let g): return "g" + (g?.id.uuidString ?? "new")
+        case .domains(let g, let d): return "d" + (g?.id.uuidString ?? "new") + (d?.id.uuidString ?? "add")
+        case .tools: return "tools"
+        }
+    }
+}
+
+struct Dashboard: View {
+    @StateObject private var vpn = TunnelManager()
+    @StateObject private var store = GroupStore()
     @Environment(\.scenePhase) private var phase
-    @State private var confirmStart = false
-    @State private var limit: SessionLimit = .unlimited
-    @State private var details = false
-    private let accent = Color(red: 0.02, green: 0.50, blue: 0.44)
+    @State private var sheet: Editor?
+    @State private var search = ""
+    @State private var folded = Set<UUID>()
+    @State private var confirmation: [String]?
+    @State private var deleting: BlockGroup?
+    @State private var removing: (UUID, DomainRule)?
+    @State private var showRemove = false
 
-    private var toggle: Binding<Bool> {
-        Binding(get: { manager.canStop }, set: { enabled in
-            if enabled && manager.editable {
-                limit = .unlimited
-                confirmStart = true
-            } else if !enabled && manager.canStop {
-                manager.stop()
-            }
-        })
-    }
-
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 0) {
-                    ZStack {
-                        LinearGradient(colors: [Color(red: 0.05, green: 0.14, blue: 0.23),
-                                                Color(red: 0.02, green: 0.35, blue: 0.34)],
-                                       startPoint: .topLeading, endPoint: .bottomTrailing)
-                        Circle().stroke(.white.opacity(0.09), lineWidth: 1).frame(width: 202)
-                        Circle().fill(.white.opacity(0.07)).frame(width: 150)
-                        Image(systemName: (manager.counts?.blocked ?? 0) > 0 ? "checkmark.shield.fill" : "shield")
-                            .font(.system(size: 76, weight: .medium))
-                            .foregroundStyle(manager.status == .connected ? Color.mint : Color.white)
-                    }
-                    .frame(height: 224)
-                    .accessibilityHidden(true)
-
-                    Toggle(isOn: toggle) {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(Policy.title).font(.headline).fixedSize(horizontal: false, vertical: true)
-                            Text(manager.label).font(.subheadline).foregroundStyle(.secondary)
-                        }
-                    }
-                    .toggleStyle(.switch)
-                    .accessibilityIdentifier("blockMyIPhone")
-                    .disabled(manager.busy || (!manager.editable && !manager.canStop))
-                    .padding(20)
-                    if manager.status == .connected, let end = manager.counts?.expiresAt {
-                        Divider().padding(.horizontal, 20)
-                        TimelineView(.periodic(from: .now, by: 1)) { context in
-                            HStack(spacing: 8) {
-                                Image(systemName: "timer")
-                                    .foregroundStyle(accent)
-                                    .accessibilityHidden(true)
-                                if context.date < end {
-                                    Text("Tự tắt sau")
-                                    Spacer()
-                                    Text(timerInterval: context.date...end, countsDown: true)
-                                        .monospacedDigit()
-                                        .fontWeight(.semibold)
-                                        .multilineTextAlignment(.trailing)
-                                } else {
-                                    Text("Đang tắt theo hẹn giờ…")
-                                }
-                            }
-                            .font(.subheadline)
-                            .accessibilityElement(children: .combine)
-                            .padding(.horizontal, 20)
-                            .padding(.vertical, 16)
-                        }
-                    }
-                }
-                .background(Color(uiColor: .secondarySystemGroupedBackground))
-                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                .shadow(color: .black.opacity(0.06), radius: 12, y: 5)
-                .frame(maxWidth: 500)
-                .padding(20)
-                .frame(maxWidth: .infinity)
-            }
-            .background(Color(uiColor: .systemGroupedBackground))
-            .navigationTitle("QCShield")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button { details = true } label: { Image(systemName: "info.circle") }
-                        .accessibilityLabel("Thông tin và quản lý VPN")
-                }
-            }
-            .sheet(isPresented: $details) { HelpView(manager: manager) }
-            .refreshable { await manager.refresh() }
-            .task { await manager.refresh() }
-            .onChange(of: phase) { value in
-                if value == .active { Task { await manager.refresh() } }
-            }
-            .onReceive(NotificationCenter.default.publisher(for: .NEVPNStatusDidChange)) { _ in
-                manager.updateStatus()
-            }
-            .onReceive(Timer.publish(every: 3, on: .main, in: .common).autoconnect()) { _ in
-                if phase == .active { manager.updateCounts() }
-            }
-            .sheet(isPresented: $confirmStart) {
-                StartSheet(limit: $limit, manager: manager)
-                    .presentationDetents([.medium, .large])
-                    .presentationDragIndicator(.visible)
-            }
-            .alert("QCShield", isPresented: Binding(get: { manager.message != nil && !details },
-                                                    set: { if !$0 { manager.message = nil } })) {
-                if !manager.loaded {
-                    Button("Thử lại") { Task { await manager.refresh() } }
-                }
-                Button("Đóng", role: .cancel) {}
-            } message: { Text(manager.message ?? "") }
+    private var chosen: [String] { store.book.active }
+    private var query: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var filtered: [BlockGroup] {
+        store.book.groups.filter { group in
+            query.isEmpty || group.name.localizedCaseInsensitiveContains(query) ||
+                group.entries.contains { $0.host.localizedCaseInsensitiveContains(query) }
         }
-        .tint(accent)
     }
-}
-
-private struct StartSheet: View {
-    @Binding var limit: SessionLimit
-    @ObservedObject var manager: TunnelManager
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    Label("Hẹn giờ tự tắt", systemImage: "timer")
-                        .font(.headline)
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 10) {
-                        ForEach(SessionLimit.allCases) { choice in
-                            Button {
-                                limit = choice
-                            } label: {
-                                HStack(spacing: 6) {
-                                    Text(choice.label).font(.subheadline.weight(.medium))
-                                    Spacer(minLength: 0)
-                                    Image(systemName: limit == choice ? "checkmark.circle.fill" : "circle")
-                                        .accessibilityHidden(true)
-                                        .foregroundStyle(limit == choice ? Color.accentColor : Color.secondary)
-                                }
-                                .foregroundStyle(.primary)
-                                .padding(.horizontal, 12)
-                                .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
-                                .background(limit == choice ? Color.accentColor.opacity(0.12) :
-                                                Color(uiColor: .secondarySystemBackground),
-                                            in: RoundedRectangle(cornerRadius: 14))
+            content
+                .navigationBarHidden(true)
+                .sheet(item: $sheet) { editor in
+                    switch editor {
+                    case .group(let group): GroupEditor(store: store, group: group)
+                    case .domains(let group, let rule): DomainEditor(store: store, group: group, rule: rule)
+                    case .tools: ToolsView(vpn: vpn, store: store)
+                    }
+                }
+                .alert(vpn.canStop ? "Áp dụng thay đổi?" : "Bật bộ lọc DNS?", isPresented: Binding(
+                    get: { confirmation != nil }, set: { if !$0 { confirmation = nil } }
+                ), presenting: confirmation) { snapshot in
+                    Button("Hủy", role: .cancel) { }
+                    Button(vpn.canStop ? "Kết nối lại" : "Bật bộ lọc") {
+                        Task { await vpn.start(domains: snapshot) }
+                    }
+                } message: { snapshot in
+                    Text("\(snapshot.count) tên miền cùng các miền con sẽ bị chặn. " +
+                         (vpn.canStop ? "VPN sẽ ngắt trong lúc áp dụng. " : "") +
+                         "Lọc dịch vụ Apple có thể ảnh hưởng đến Tìm, thông báo, iCloud và đăng nhập.")
+                }
+                .alert("Xóa nhóm?", isPresented: Binding(get: { deleting != nil },
+                         set: { if !$0 { deleting = nil } }), presenting: deleting) { group in
+                    Button("Hủy", role: .cancel) {}
+                    Button("Xóa nhóm", role: .destructive) {
+                        store.change { $0.groups.removeAll { $0.id == group.id } }
+                    }
+                } message: { group in
+                    Text("Nhóm “\(group.name)” và \(group.entries.count) tên miền trong nhóm sẽ bị xóa khỏi thiết bị.")
+                }
+                .alert("Xóa tên miền?", isPresented: $showRemove, presenting: removing) { pair in
+                    Button("Hủy", role: .cancel) {}
+                    Button("Xóa", role: .destructive) {
+                        store.update(pair.0) { $0.entries.removeAll { $0.id == pair.1.id } }
+                    }
+                } message: { pair in Text(pair.1.host) }
+                .alert("QCShield", isPresented: Binding(
+                    get: { sheet == nil && (vpn.message != nil || store.failure != nil) },
+                    set: { if !$0 { vpn.message = nil; store.failure = nil } }
+                )) {
+                    if !vpn.loaded { Button("Thử lại") { Task { await vpn.refresh() } } }
+                    Button("Đóng", role: .cancel) {}
+                } message: { Text(store.failure ?? vpn.message ?? "") }
+        }
+        .tint(Palette.tint)
+        .task { await vpn.refresh() }
+        .onChange(of: phase) { state in
+            if state == .active { Task { await vpn.refresh() } }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NEVPNStatusDidChange)) { _ in
+            vpn.updateStatus()
+        }
+        .onReceive(Timer.publish(every: 3, on: .main, in: .common).autoconnect()) { _ in
+            if phase == .active { vpn.updateCounts() }
+        }
+    }
+
+    private var content: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 16) {
+                HStack(spacing: 10) {
+                    Image(systemName: "checkmark.shield.fill").font(.title2)
+                        .foregroundStyle(Palette.tint)
+                    Text("QCShield").font(.system(.title2, design: .rounded, weight: .bold))
+                    Spacer()
+                    Button { sheet = .tools } label: {
+                        Image(systemName: "slider.horizontal.3").font(.headline)
+                            .frame(width: 44, height: 44).background(Palette.panel, in: Circle())
+                    }.accessibilityLabel("Công cụ và cài đặt")
+                }
+                StatusPanel(vpn: vpn, selected: chosen.count, groupCount: store.book.activeGroupCount) {
+                    confirmation = chosen
+                }
+                HStack(spacing: 10) {
+                    action("Thêm tên miền", "plus.circle.fill") {
+                        sheet = .domains(store.book.groups.first(where: \.enabled) ?? store.book.groups.first, nil)
+                    }
+                    action("Tạo nhóm", "folder.badge.plus") { sheet = .group(nil) }
+                }
+                HStack {
+                    Text("Nhóm chặn").font(.system(.title3, design: .rounded, weight: .bold))
+                    Text("\(store.book.groups.count)").font(.caption.bold()).foregroundStyle(Palette.tint)
+                        .padding(.horizontal, 9).padding(.vertical, 4)
+                        .background(Palette.tint.opacity(0.12), in: Capsule())
+                    Spacer()
+                    if !store.book.groups.isEmpty && query.isEmpty {
+                        Button(folded.count == 0 ? "Thu gọn" : "Mở tất cả") {
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                folded = folded.isEmpty ? Set(store.book.groups.map(\.id)) : []
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(limit == choice ? .isSelected : [])
+                        }.font(.subheadline)
+                    }
+                }.padding(.top, 6)
+                if !store.book.groups.isEmpty {
+                    HStack(spacing: 9) {
+                        Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                        TextField("Tìm nhóm hoặc tên miền", text: $search)
+                            .autocorrectionDisabled().textInputAutocapitalization(.never)
+                        if !search.isEmpty {
+                            Button { search = "" } label: { Image(systemName: "xmark.circle.fill") }
+                                .accessibilityLabel("Xóa tìm kiếm")
                         }
                     }
-                    Text("Chặn cả tên miền con có thể làm gián đoạn Tìm, thông báo, đồng bộ iCloud, Chuyển tiếp bảo mật, đăng nhập Apple và VPN khác.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                    .padding(.horizontal, 14).frame(minHeight: 46)
+                    .background(Palette.panel, in: RoundedRectangle(cornerRadius: 15))
                 }
-                .padding(.horizontal, 20)
-                .padding(.vertical, 12)
+                if filtered.isEmpty {
+                    VStack(spacing: 12) {
+                        Image(systemName: "folder.badge.questionmark").font(.largeTitle).foregroundStyle(.secondary)
+                        Text(store.book.groups.isEmpty ? "Chưa có nhóm chặn" : "Không có kết quả").font(.headline)
+                        if store.book.groups.isEmpty {
+                            Button("Tạo nhóm đầu tiên") { sheet = .group(nil) }
+                        } else { Button("Xóa tìm kiếm") { search = "" } }
+                    }
+                    .frame(maxWidth: .infinity).padding(28)
+                    .background(Palette.panel, in: RoundedRectangle(cornerRadius: 20))
+                }
+                ForEach(filtered) { group in
+                    GroupCard(store: store, group: group, query: query,
+                              expanded: !query.isEmpty || !folded.contains(group.id),
+                              fold: {
+                        if !query.isEmpty { search = ""; folded.insert(group.id); return }
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            if !folded.insert(group.id).inserted { folded.remove(group.id) }
+                        }
+                    }, edit: { sheet = $0 }, deleteGroup: { deleting = group },
+                              deleteRule: { removing = (group.id, $0); showRemove = true })
+                }
+                Text("Chọn nhóm và tên miền cần chặn. Quy tắc của miền cha bao gồm cả các miền con.")
+                    .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4)
             }
-            .safeAreaInset(edge: .bottom) {
+            .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 28)
+            .frame(maxWidth: 680).frame(maxWidth: .infinity)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .refreshable { await vpn.refresh() }
+        .background(Palette.page.ignoresSafeArea())
+        .safeAreaInset(edge: .bottom) {
+            if vpn.status == .connected && vpn.hasChanges(chosen) && !vpn.busy {
                 Button {
-                    let selected = limit
-                    dismiss()
-                    Task { await manager.start(limit: selected) }
+                    if chosen.isEmpty { vpn.stop() } else { confirmation = chosen }
                 } label: {
-                    Text(limit == .unlimited ? "Bật cả nhóm" : "Bật trong \(limit.rawValue) phút")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity, minHeight: 36)
+                    Label(chosen.isEmpty ? "Không còn quy tắc · Tắt VPN" : "Áp dụng thay đổi",
+                          systemImage: "arrow.triangle.2.circlepath")
+                        .font(.headline).foregroundStyle(Palette.ink)
+                        .frame(maxWidth: 580, minHeight: 52)
+                        .background(Palette.mint, in: RoundedRectangle(cornerRadius: 16))
                 }
-                .buttonStyle(.borderedProminent)
-                .disabled(!manager.editable)
-                .padding(.horizontal, 20)
-                .padding(.vertical, 10)
-                .background(.regularMaterial)
+                .padding(.horizontal, 18).padding(.vertical, 10)
+                .frame(maxWidth: .infinity).background(.regularMaterial)
             }
-            .navigationTitle(Policy.title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Hủy") { dismiss() }
-                }
-            }
+        }
+    }
+
+    private func action(_ title: String, _ symbol: String, _ perform: @escaping () -> Void) -> some View {
+        Button(action: perform) {
+            Label(title, systemImage: symbol)
+                .font(.subheadline.weight(.semibold)).multilineTextAlignment(.center)
+                .padding(.horizontal, 5).padding(.vertical, 9)
+                .frame(maxWidth: .infinity, minHeight: 53)
+                .background(Palette.panel, in: RoundedRectangle(cornerRadius: 16))
         }
     }
 }
 
-private struct HelpView: View {
-    @ObservedObject var manager: TunnelManager
-    @Environment(\.dismiss) private var dismiss
-    @State private var confirmRemove = false
+private struct StatusPanel: View {
+    @ObservedObject var vpn: TunnelManager
+    let selected: Int
+    let groupCount: Int
+    let start: () -> Void
+    private var live: Bool { vpn.status == .connected }
+    private var title: String {
+        if vpn.busy { return "Đang cập nhật" }
+        if !vpn.loaded { return "Chưa kết nối" }
+        switch vpn.status {
+        case .connected: return "VPN đã bật"
+        case .connecting, .reasserting: return "Đang kết nối"
+        case .disconnecting: return "Đang tắt"
+        default: return "Bộ lọc đang tắt"
+        }
+    }
 
     var body: some View {
-        NavigationStack {
-            List {
-                Section("Kiểm tra DNS") {
-                    if manager.needsRestart {
-                        Text("Cấu hình cũ đang chạy. Hãy tắt rồi bật lại Block My iPhone ngay trong QCShield.")
-                    } else if manager.status == .connected {
-                        Text(manager.label)
-                        if let counts = manager.counts, counts.writeErrors > 0 {
-                            Text("Không gửi được \(counts.writeErrors) phản hồi DNS cho iOS.")
-                        }
-                        Button(manager.testing ? "Đang kiểm tra…" : "Kiểm tra DNS") {
-                            manager.checkDNS()
-                        }
-                        .disabled(manager.testing)
-                        if let result = manager.testResult { Text(result) }
-                        Text("Phép thử dùng một tên miền con ngẫu nhiên và đối chiếu phản hồi với tiện ích VPN. Nếu truy vấn đi ngoài VPN, DNS của mạng có thể nhận tên thử. Bộ đếm không tính truy vấn thử.")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    } else {
-                        Text("Bật Block My iPhone trên màn hình chính, sau đó quay lại để kiểm tra.")
-                    }
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(spacing: 14) {
+                VStack(alignment: .leading, spacing: 9) {
+                    HStack(spacing: 7) {
+                        Circle().fill(live ? Palette.mint : Color.white.opacity(0.6)).frame(width: 8, height: 8)
+                        Text("DNS CỤC BỘ").font(.caption.bold()).tracking(1.5)
+                    }.foregroundStyle(Palette.mint)
+                    Text(title).font(.system(.title2, design: .rounded, weight: .bold))
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                Section("Hẹn giờ") {
-                    Text("Chọn thời lượng mỗi khi bật từ QCShield. Đồng hồ bắt đầu khi VPN kết nối. Bạn luôn có thể tắt sớm bằng công tắc. Nếu thiết bị ngủ, tiện ích kiểm tra lại hạn khi thức dậy.")
-                    if let end = manager.counts?.expiresAt {
-                        LabeledContent("Dự kiến tự tắt") {
-                            Text(end, style: .time).monospacedDigit()
-                        }
-                    }
+                Spacer(minLength: 0)
+                Button {
+                    if vpn.canStop { vpn.stop() }
+                    else if !vpn.loaded { Task { await vpn.refresh() } }
+                    else { start() }
+                } label: {
+                    Image(systemName: vpn.loaded ? "power" : "arrow.clockwise")
+                        .font(.system(size: 26, weight: .semibold))
+                        .foregroundStyle(Palette.ink).frame(width: 62, height: 62)
+                        .background(live ? Palette.mint : Color.white, in: Circle())
+                        .overlay(Circle().stroke(.white.opacity(0.22), lineWidth: 1).padding(-6))
                 }
-                Section("Khi bật") {
-                    Text("Một công tắc điều khiển toàn bộ nhóm lọc DNS. iOS sẽ yêu cầu quyền thêm cấu hình VPN cục bộ. Bộ lọc có thể ảnh hưởng tới thông báo, Tìm, iCloud, đăng nhập Apple và cập nhật.")
-                    Text("Bộ lọc xử lý cả tên miền con ở ngay trên thiết bị. QCShield chỉ đếm phản hồi trong phiên, không lưu lịch sử truy vấn.")
-                }
-                Section("Giới hạn") {
-                    Text("Bộ đếm ghi nhận các phản hồi chặn mà tiện ích gửi cho iOS. DNS riêng, IP trực tiếp, kết quả lưu đệm, kết nối cũ và một số dịch vụ hệ thống có thể không qua bộ lọc. Lọc DNS không tắt tính năng Tìm.")
-                }
-                Section("Khôi phục kết nối") {
-                    Text("Tắt công tắc trên màn hình chính hoặc tắt VPN trong Cài đặt, rồi mở lại ứng dụng bị ảnh hưởng. Bạn có thể gỡ cấu hình sau khi VPN đã tắt.")
-                    if manager.installed {
-                        Button("Gỡ cấu hình VPN QCShield", role: .destructive) { confirmRemove = true }
-                            .disabled(!manager.editable)
-                    }
-                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(vpn.canStop ? "Tắt bộ lọc" : vpn.loaded ? "Bật bộ lọc" : "Thử lại")
+                .accessibilityIdentifier("vpnPower")
+                .disabled(vpn.busy || vpn.status == .disconnecting || (vpn.loaded && !vpn.canStop && selected == 0))
+                .padding(6)
             }
-            .navigationTitle("Thông tin")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Xong") { dismiss() } } }
-            .alert("Gỡ cấu hình QCShield?", isPresented: $confirmRemove) {
-                Button("Hủy", role: .cancel) {}
-                Button("Gỡ", role: .destructive) {
-                    dismiss()
-                    Task { await manager.remove() }
-                }
+            Divider().overlay(.white.opacity(0.18))
+            HStack(alignment: .top, spacing: 6) {
+                metric("\(groupCount)", "Nhóm chọn")
+                metric("\(selected)", "Tên miền")
+                metric(vpn.counts.map { $0.blocked.formatted() } ?? "–", "Đã chặn")
+            }
+            if live && (vpn.counts == nil || vpn.needsRestart || (vpn.counts?.writeErrors ?? 0) > 0) {
+                Text(vpn.label).font(.footnote)
+            } else if selected == 0 && !live {
+                Text("Chọn ít nhất một tên miền để bật bộ lọc.").font(.footnote)
             }
         }
+        .foregroundStyle(.white)
+        .padding(21)
+        .background {
+            ZStack {
+                LinearGradient(colors: [Palette.ink, Palette.deep], startPoint: .topLeading, endPoint: .bottomTrailing)
+                GeometryReader { proxy in
+                    ZStack {
+                        ForEach(0..<4, id: \.self) { index in
+                            Circle().stroke(Palette.mint.opacity(0.11), lineWidth: 1)
+                                .frame(width: CGFloat(116 + 45 * index), height: CGFloat(116 + 45 * index))
+                        }
+                    }.position(x: proxy.size.width - 58, y: 58)
+                }.accessibilityHidden(true)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .shadow(color: Palette.ink.opacity(0.12), radius: 10, y: 6)
+    }
+    private func metric(_ value: String, _ label: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(value).font(.system(.title2, design: .rounded, weight: .semibold)).monospacedDigit()
+                .minimumScaleFactor(0.65).lineLimit(1)
+            Text(label).font(.caption).foregroundStyle(.white.opacity(0.8))
+        }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }
