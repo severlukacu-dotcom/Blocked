@@ -2,7 +2,7 @@
 
 [![Build QCShield IPA](https://github.com/severlukacu-dotcom/Blocked/actions/workflows/qcshield.yml/badge.svg)](https://github.com/severlukacu-dotcom/Blocked/actions/workflows/qcshield.yml)
 
-QCShield dùng VPN cục bộ để lọc một nhóm truy vấn DNS trên iPhone và iPad chạy iOS/iPadOS 16 trở lên. Ứng dụng có giao diện tiếng Việt. Từ bản 1.4, bạn có thể tạo nhiều nhóm, thêm tên miền và chọn quy tắc riêng. Ứng dụng không còn hẹn giờ tự tắt. Bộ lọc mặc định tắt và không tự kết nối.
+QCShield dùng VPN cục bộ để lọc một nhóm truy vấn DNS trên iPhone và iPad chạy iOS/iPadOS 16 trở lên. Ứng dụng có giao diện tiếng Việt. Bản 1.5 tách nhóm có sẵn khỏi các nhóm cá nhân. Ứng dụng không còn hẹn giờ tự tắt. Bộ lọc mặc định tắt và không tự kết nối.
 
 **Cân nhắc trước khi bật.** Thông báo đẩy, ứng dụng Tìm, đăng nhập Tài khoản Apple, đồng bộ iCloud, Chuyển tiếp bảo mật, thiết lập hoặc cập nhật thiết bị có thể bị gián đoạn. Tránh thử trên thiết bị đang cần nhận thông báo quan trọng. VPN khác có thể bị ngắt khi bật QCShield.
 
@@ -16,14 +16,20 @@ QCShield dùng VPN cục bộ để lọc một nhóm truy vấn DNS trên iPhon
 
 Cách thử trên thiết bị cá nhân bằng Xcode là mở [QCShield.xcodeproj](QCShield/QCShield.xcodeproj), đặt `QC_BUNDLE_ID` của project thành mã riêng, chọn cùng một Apple Developer Team cho hai target, bật ký tự động và kiểm tra quyền Packet Tunnel trên cả hai. Chọn iPhone và chạy scheme **QCShield**. Nếu dùng bản Development, bật Chế độ nhà phát triển khi iOS yêu cầu.
 
-1. Mở **QCShield**. Nhóm **Dịch vụ Apple** chứa 11 tên miền gốc. Bạn có thể xem, bỏ chọn, sửa hoặc xóa từng mục. Để chỉ chặn danh sách riêng, tắt nhóm mặc định.
-2. Nhấn **Tạo nhóm** để đặt tên và chọn biểu tượng. Nhấn **Thêm tên miền** để dán một hoặc nhiều tên miền hoặc URL vào nhóm hiện có hoặc tạo nhóm ngay khi thêm. Mỗi mục một dòng hoặc ngăn bằng dấu phẩy hay chấm phẩy. Kiểm tra phần xem trước trước khi lưu.
+1. Mở **QCShield**. Nhóm **Block My iPhone** dùng một công tắc để chọn 11 tên miền gốc và miền con của chúng. Danh sách gốc được ẩn trong giao diện. Không thể sửa từng quy tắc mặc định. Để chỉ chặn danh sách riêng, tắt nhóm mặc định.
+2. Nhấn **Tạo nhóm** để đặt tên và chọn biểu tượng. Nhấn **Thêm tên miền** để dán một hoặc nhiều tên miền hoặc URL vào nhóm tự tạo hoặc tạo nhóm ngay khi thêm. Khi chưa có nhóm riêng, ứng dụng gợi ý tên **Cá nhân**. Mỗi mục một dòng hoặc ngăn bằng dấu phẩy hay chấm phẩy. Kiểm tra phần xem trước trước khi lưu.
 3. Ứng dụng chỉ lưu tên máy chủ, bỏ đường dẫn và lọc trùng trong cùng một nhóm. Không dùng IP, địa chỉ có mật khẩu hoặc ký tự đại diện khác ngoài tiền tố `*.`. Chặn miền cha sẽ chặn cả miền con. Bỏ chọn một miền con sẽ không loại trừ nó nếu quy tắc cha vẫn bật.
 4. Tìm theo tên nhóm hoặc tên miền. Nhấn tên nhóm để mở hoặc thu gọn, nút **…** để đổi tên nhóm, chọn hàng loạt, sửa hay xóa. Mục **Công cụ → Tra cứu quy tắc** cho biết tên miền có khớp danh sách đang chọn hay không. Việc tra cứu này diễn ra trên máy.
 5. Nhấn nút nguồn để bật bộ lọc. Xác nhận cảnh báo và cho phép quyền VPN khi iOS yêu cầu. Nếu VPN đang bật, nhấn **Áp dụng thay đổi** sau khi chỉnh sửa để kết nối lại với danh sách mới. Nếu bỏ chọn hết, hãy tắt VPN. Bật trực tiếp từ Cài đặt dùng cấu hình đã áp dụng lần gần nhất.
-6. Mở biểu tượng điều chỉnh ở góc trên bên phải để **Kiểm tra DNS**, xem tổng phản hồi chặn, thêm lại bản sao nhóm mặc định hoặc gỡ cấu hình VPN sau khi tắt. Kiểm tra DNS dùng tên miền con ngẫu nhiên thuộc danh sách đang áp dụng. Nếu truy vấn đi ngoài VPN, máy chủ DNS của mạng có thể nhận tên thử.
+6. Mở biểu tượng điều chỉnh ở góc trên bên phải để **Kiểm tra DNS**, xem tổng phản hồi chặn hoặc gỡ cấu hình VPN sau khi tắt. Kiểm tra DNS dùng tên miền con ngẫu nhiên thuộc danh sách đang áp dụng. Nếu truy vấn đi ngoài VPN, máy chủ DNS của mạng có thể nhận tên thử.
 
 Danh sách nhóm và lựa chọn được lưu trong thư mục ứng dụng trên thiết bị. Chỉ các tên miền đang chọn được chuyển vào cấu hình VPN. Thao tác gỡ cấu hình VPN không xóa các nhóm. Nâng cấp từ 1.2 hoặc 1.3 có thể cần tắt rồi bật lại VPN trong QCShield.
+
+## Nâng cấp từ 1.4
+
+Cài đè với cùng mã ứng dụng và cùng tài khoản ký để giữ dữ liệu trên máy. Nhóm mặc định cũ chuyển thành **Block My iPhone**. Các tên miền riêng đã thêm vào nhóm cũ được chuyển sang **Tên miền bổ sung**. Nhóm tự tạo vẫn có thể đổi tên, thêm, sửa, xóa và chọn từng tên miền. Khi bạn đã tắt hoặc xóa nhóm mặc định, bản mới không tự kích hoạt lại.
+
+Nếu trước đây chỉ chọn một phần nhóm mặc định, lựa chọn đó vẫn có hiệu lực đến khi tắt và bật lại công tắc nhóm. Khi bật lại, cả 11 tên miền được chọn. Nếu VPN đang chạy, nhấn **Áp dụng thay đổi** để kết nối lại. Ẩn danh sách là thay đổi ở giao diện. Mã nguồn và tài nguyên trong IPA vẫn chứa các quy tắc DNS.
 
 ## Khi VPN đã bật nhưng dịch vụ vẫn hoạt động
 

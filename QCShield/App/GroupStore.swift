@@ -11,7 +11,16 @@ final class GroupStore: ObservableObject {
         url = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("QCShield/groups-v1.json")
         if FileManager.default.fileExists(atPath: url.path) {
-            do { book = try RuleBook.read(at: url) }
+            do {
+                var saved = try RuleBook.read(at: url)
+                let migrating = saved.builtIn == nil
+                if migrating { saved.migrate() }
+                book = saved
+                if migrating && saved.builtIn != nil {
+                    do { try saved.store(at: url) }
+                    catch { failure = "Chưa lưu được bản nâng cấp. Dữ liệu gốc vẫn còn trên máy." }
+                }
+            }
             catch {
                 book = RuleBook(groups: [])
                 readFailed = true
@@ -22,7 +31,7 @@ final class GroupStore: ObservableObject {
         }
     }
 
-    func group(_ id: UUID) -> BlockGroup? { book.groups.first { $0.id == id } }
+    func group(_ id: UUID) -> BlockGroup? { book.personal.first { $0.id == id } }
 
     @discardableResult
     func change(_ edit: (inout RuleBook) -> Void) -> Bool {
@@ -44,21 +53,11 @@ final class GroupStore: ObservableObject {
 
     @discardableResult
     func update(_ id: UUID, _ edit: (inout BlockGroup) -> Void) -> Bool {
-        guard let i = book.groups.firstIndex(where: { $0.id == id }) else { return false }
-        return change { edit(&$0.groups[i]) }
+        guard group(id) != nil else { return false }
+        return change { $0.editPersonal(id, edit) }
     }
 
-    func restoreDefaults() {
-        guard var group = RuleBook.defaults().groups.first else {
-            failure = "Thiếu danh sách mặc định trong ứng dụng."
-            return
-        }
-        var index = 2
-        while book.hasName(group.name) {
-            group.name = "Dịch vụ Apple \(index)"
-            index += 1
-        }
-        group.enabled = false
-        change { $0.groups.append(group) }
+    func setBuiltIn(_ enabled: Bool) {
+        change { $0.setBuiltIn(enabled) }
     }
 }

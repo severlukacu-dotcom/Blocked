@@ -50,10 +50,7 @@ struct Dashboard: View {
     private var chosen: [String] { store.book.active }
     private var query: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var filtered: [BlockGroup] {
-        store.book.groups.filter { group in
-            query.isEmpty || group.name.localizedCaseInsensitiveContains(query) ||
-                group.entries.contains { $0.host.localizedCaseInsensitiveContains(query) }
-        }
+        store.book.groups.filter { $0.matches(query) }
     }
 
     var body: some View {
@@ -83,7 +80,7 @@ struct Dashboard: View {
                          set: { if !$0 { deleting = nil } }), presenting: deleting) { group in
                     Button("Hủy", role: .cancel) {}
                     Button("Xóa nhóm", role: .destructive) {
-                        store.change { $0.groups.removeAll { $0.id == group.id } }
+                        store.change { $0.removePersonal(group.id) }
                     }
                 } message: { group in
                     Text("Nhóm “\(group.name)” và \(group.entries.count) tên miền trong nhóm sẽ bị xóa khỏi thiết bị.")
@@ -133,7 +130,7 @@ struct Dashboard: View {
                 }
                 HStack(spacing: 10) {
                     action("Thêm tên miền", "plus.circle.fill") {
-                        sheet = .domains(store.book.groups.first(where: \.enabled) ?? store.book.groups.first, nil)
+                        sheet = .domains(store.book.addTarget, nil)
                     }
                     action("Tạo nhóm", "folder.badge.plus") { sheet = .group(nil) }
                 }
@@ -143,15 +140,15 @@ struct Dashboard: View {
                         .padding(.horizontal, 9).padding(.vertical, 4)
                         .background(Palette.tint.opacity(0.12), in: Capsule())
                     Spacer()
-                    if !store.book.groups.isEmpty && query.isEmpty {
+                    if !store.book.personal.isEmpty && query.isEmpty {
                         Button(folded.count == 0 ? "Thu gọn" : "Mở tất cả") {
                             withAnimation(.easeInOut(duration: 0.2)) {
-                                folded = folded.isEmpty ? Set(store.book.groups.map(\.id)) : []
+                                folded = folded.isEmpty ? Set(store.book.personal.map(\.id)) : []
                             }
                         }.font(.subheadline)
                     }
                 }.padding(.top, 6)
-                if !store.book.groups.isEmpty {
+                if !store.book.personal.isEmpty || !query.isEmpty {
                     HStack(spacing: 9) {
                         Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                         TextField("Tìm nhóm hoặc tên miền", text: $search)
@@ -176,17 +173,23 @@ struct Dashboard: View {
                     .background(Palette.panel, in: RoundedRectangle(cornerRadius: 20))
                 }
                 ForEach(filtered) { group in
-                    GroupCard(store: store, group: group, query: query,
-                              expanded: !query.isEmpty || !folded.contains(group.id),
-                              fold: {
-                        if !query.isEmpty { search = ""; folded.insert(group.id); return }
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            if !folded.insert(group.id).inserted { folded.remove(group.id) }
-                        }
-                    }, edit: { sheet = $0 }, deleteGroup: { deleting = group },
-                              deleteRule: { removing = (group.id, $0); showRemove = true })
+                    if group.isBuiltIn {
+                        BuiltInCard(group: group, setEnabled: store.setBuiltIn)
+                    } else {
+                        GroupCard(store: store, group: group, query: query,
+                                  expanded: !query.isEmpty || !folded.contains(group.id),
+                                  fold: {
+                            if !query.isEmpty { search = ""; folded.insert(group.id); return }
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                if !folded.insert(group.id).inserted { folded.remove(group.id) }
+                            }
+                        }, edit: { sheet = $0 }, deleteGroup: { deleting = group },
+                                  deleteRule: { removing = (group.id, $0); showRemove = true })
+                    }
                 }
-                Text("Chọn nhóm và tên miền cần chặn. Quy tắc của miền cha bao gồm cả các miền con.")
+                Text(store.book.personal.isEmpty
+                    ? "Nhấn Tạo nhóm để quản lý danh sách tên miền riêng."
+                    : "Chọn nhóm và tên miền cần chặn. Quy tắc của miền cha bao gồm cả các miền con.")
                     .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4)
             }
             .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 28)

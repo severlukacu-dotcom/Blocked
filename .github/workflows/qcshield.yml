@@ -55,7 +55,7 @@ jobs:
       - name: Check light and dark dashboards in iOS Simulator
         id: preview
         continue-on-error: true
-        timeout-minutes: 6
+        timeout-minutes: 9
         run: bash ci/preview.sh
       - name: Save dashboard screenshots
         if: steps.preview.outcome == 'success'

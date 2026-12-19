@@ -24,6 +24,64 @@ enum PolicyTests {
             .split(whereSeparator: { $0.isNewline }).map(String.init)
         var book = RuleBook.defaults(file: file)
         precondition(book.groups.count == 1 && book.active == names.sorted() && names.count == 11)
+        let preset = book.builtIn!
+        precondition(preset.name == "Block My iPhone" && preset.visibleEntries.isEmpty)
+        precondition(book.personal.isEmpty && book.addTarget == nil && preset.matches("my iphone"))
+        for name in names {
+            precondition(!preset.matches(name))
+            precondition(book.coverageLabel(for: name) == preset.name)
+        }
+        precondition(!book.editPersonal(preset.id) { $0.entries.removeAll() })
+        book.removePersonal(preset.id)
+        precondition(book.builtIn == preset)
+        book.setBuiltIn(false)
+        precondition(book.active.isEmpty)
+        book.setBuiltIn(true)
+        precondition(book.active == names.sorted())
+
+        // Round-trip an actual 1.4 representation with no origin property.
+        let old = BlockGroup(name: "Dịch vụ Apple", symbol: "globe",
+                             entries: names.map { DomainRule(host: $0) }, origin: nil)
+        let oldCustom = BlockGroup(name: "Công việc", entries: [DomainRule(host: "one.example")], origin: nil)
+        let oldData = try JSONEncoder().encode(RuleBook(groups: [oldCustom, old]))
+        precondition(!String(decoding: oldData, as: UTF8.self).contains("origin"))
+        var migrated = try JSONDecoder().decode(RuleBook.self, from: oldData)
+        migrated.migrate(file: file)
+        precondition(migrated.builtIn?.id == old.id && migrated.builtIn?.visibleEntries.isEmpty == true)
+        precondition(migrated.personal.count == 1 && migrated.addTarget?.id == oldCustom.id)
+        precondition(migrated.personal.first?.matches("one.example") == true)
+        precondition(migrated.active == (names + ["one.example"]).sorted())
+        let migratedOnce = migrated
+        migrated.migrate(file: file)
+        precondition(migrated == migratedOnce)
+        precondition(migrated.editPersonal(oldCustom.id) { $0.entries.append(DomainRule(host: "two.example")) })
+        precondition(migrated.active.contains("two.example"))
+        precondition(migrated.editPersonal(oldCustom.id) { $0.entries[1].host = "three.example" })
+        precondition(!migrated.active.contains("two.example") && migrated.active.contains("three.example"))
+        precondition(migrated.editPersonal(oldCustom.id) { $0.entries.remove(at: 1) })
+        precondition(!migrated.active.contains("three.example"))
+        migrated.removePersonal(oldCustom.id)
+        precondition(migrated.personal.isEmpty && migrated.active == names.sorted())
+        let sameName = BlockGroup(name: "Dịch vụ Apple", entries: [DomainRule(host: "test.example")])
+        migrated.addPersonal(sameName)
+        precondition(migrated.addTarget == sameName && !sameName.visibleEntries.isEmpty)
+        var partial = old
+        partial.entries.removeFirst()
+        partial.entries[0].enabled = false
+        partial.entries.append(DomainRule(host: "added.example"))
+        var edited = RuleBook(groups: [partial])
+        let before = edited.active
+        edited.migrate(file: file)
+        precondition(edited.active == before && edited.personal.first?.selected == ["added.example"])
+        precondition(edited.builtIn?.entries.count == 11 && edited.builtIn?.selected.count == 9)
+        edited.setBuiltIn(false)
+        precondition(edited.active == ["added.example"])
+        edited.setBuiltIn(true)
+        precondition(edited.active == (names + ["added.example"]).sorted())
+        var deleted = RuleBook(groups: [oldCustom])
+        deleted.migrate(file: file)
+        precondition(deleted.active == ["one.example"] && deleted.builtIn?.enabled == false)
+        print("Passed 1.4 migration, hidden group, active scope, personal rule CRUD and deduplication checks")
         let config = Policy.configuration(for: book.active)
         let data = try PropertyListSerialization.data(fromPropertyList: config, format: .binary, options: 0)
         let saved = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
@@ -63,12 +121,12 @@ enum PolicyTests {
         precondition(custom.answer(datagram("appleid.apple.com", 1))?.blocked == false)
         precondition(custom.answer(datagram("notexample.org", 28))?.blocked == false)
         book.groups[1].entries[0].enabled = false
-        precondition(book.coveringRule(for: "www.example.org") == nil)
+        precondition(book.coverageLabel(for: "www.example.org") == nil)
         book.groups[1].entries[0].host = "new.example.org"
         book.groups[1].entries[0].enabled = true
         book.groups[1].name = "Bản tin"
         book.groups[1].entries.append(DomainRule(host: "example.org"))
-        precondition(book.coveringRule(for: "new.example.org", excluding: book.groups[1].entries[0].id) == "example.org")
+        precondition(book.coverageLabel(for: "new.example.org", excluding: book.groups[1].entries[0].id) == "example.org")
         let compact = Policy(Policy.configuration(for: book.active))!
         precondition(!compact.routes.contains("new.example.org") && compact.blocks("new.example.org"))
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

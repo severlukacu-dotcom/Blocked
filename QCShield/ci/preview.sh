@@ -21,6 +21,33 @@ xcrun simctl launch "$udid" com.quocchien.QCShield -PreviewDashboard -AppleLangu
 sleep 5
 mkdir -p build/screens
 xcrun simctl io "$udid" screenshot build/screens/QCShield-Light.png
+# Run the same binary against sample 1.4 storage on the disposable simulator.
+xcrun simctl terminate "$udid" com.quocchien.QCShield
+container=$(xcrun simctl get_app_container "$udid" com.quocchien.QCShield data)
+python3 - "$container" <<'FIXTURE'
+import json,sys,uuid
+from pathlib import Path
+old=Path(sys.argv[1])/"Library/Application Support/QCShield/groups-v1.json"
+old.parent.mkdir(exist_ok=True,parents=True)
+def group(name,symbol,hosts):
+    return dict(id=str(uuid.uuid4()),name=name,symbol=symbol,enabled=True,
+                entries=[dict(id=str(uuid.uuid4()),host=h,enabled=True) for h in hosts])
+apple=group("Dịch vụ Apple","globe",Path("Shared/domains.txt").read_text().splitlines())
+personal=group("Nhóm mẫu","folder.fill",["example.org","news.example.net"])
+with old.open("x") as f:
+    json.dump({"groups":[personal,apple]},f)
+FIXTURE
 xcrun simctl ui "$udid" appearance dark
+xcrun simctl launch "$udid" com.quocchien.QCShield -PreviewDashboard -AppleLanguages '(vi)' -AppleLocale vi_VN
+sleep 4
+python3 - "$container" <<'CHECK'
+import json,sys
+from pathlib import Path
+saved=json.loads((Path(sys.argv[1])/"Library/Application Support/QCShield/groups-v1.json").read_text())
+a,b=saved["groups"]
+assert a["name"]=="Block My iPhone" and a["origin"]=="builtIn" and len(a["entries"])==11
+assert b["origin"]=="personal" and [entry["host"] for entry in b["entries"]]==["example.org","news.example.net"]
+print("Simulator loaded and migrated the 1.4 fixture.")
+CHECK
 sleep 2
 xcrun simctl io "$udid" screenshot build/screens/QCShield-Dark.png

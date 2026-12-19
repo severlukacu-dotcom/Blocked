@@ -7,7 +7,6 @@ struct ToolsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var input = ""
     @State private var remove = false
-    @State private var restore = false
 
     var body: some View {
         NavigationStack {
@@ -40,11 +39,8 @@ struct ToolsView: View {
                     Text("Kiểm tra DNS dùng tên miền con ngẫu nhiên trong cấu hình VPN hiện tại. Nếu thiết bị dùng DNS khác, máy chủ đó có thể nhận truy vấn thử.")
                 }
 
-                Section("Quản lý") {
-                    Button { restore = true } label: {
-                        Label("Thêm lại nhóm mặc định", systemImage: "arrow.counterclockwise")
-                    }
-                    if vpn.installed {
+                if vpn.installed {
+                    Section("Quản lý") {
                         Button(role: .destructive) { remove = true } label: {
                             Label("Gỡ cấu hình VPN", systemImage: "trash")
                         }.disabled(!vpn.editable)
@@ -60,10 +56,6 @@ struct ToolsView: View {
             }
             .navigationTitle("Công cụ").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Xong") { dismiss() } } }
-            .alert("Thêm nhóm mặc định?", isPresented: $restore) {
-                Button("Hủy", role: .cancel) {}
-                Button("Thêm") { store.restoreDefaults(); dismiss() }
-            } message: { Text("Thêm một nhóm đang tắt với 11 tên miền gốc. Các nhóm hiện tại được giữ nguyên.") }
             .alert("Gỡ cấu hình VPN QCShield?", isPresented: $remove) {
                 Button("Hủy", role: .cancel) {}
                 Button("Gỡ", role: .destructive) { dismiss(); Task { await vpn.remove() } }
@@ -73,8 +65,8 @@ struct ToolsView: View {
 
     @ViewBuilder private var lookup: some View {
         if let host = Hostname.normalize(input) {
-            if let source = store.book.coveringRule(for: host) {
-                Label("Khớp quy tắc \(source)", systemImage: "checkmark.shield.fill")
+            if store.book.coverageLabel(for: host) != nil {
+                Label("Khớp nhóm đang chọn", systemImage: "checkmark.shield.fill")
                     .foregroundStyle(Palette.tint)
                 ForEach(store.book.groups.filter { g in
                     g.enabled && g.selected.contains { host == $0 || host.hasSuffix("." + $0) }

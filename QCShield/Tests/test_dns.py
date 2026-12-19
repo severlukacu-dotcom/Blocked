@@ -57,10 +57,23 @@ class PacketTests(unittest.TestCase):
         for key in ["GroupEditor", "DomainEditor", "Thêm tên miền", "Tạo nhóm", "Xóa nhóm",
                     "entry.host", "Áp dụng thay đổi", "store.book.active", "Kiểm tra DNS"]:
             self.assertIn(key, source)
-        for legacy in ("SessionLimit", "expiresAt", "Hẹn giờ", "Block My iPhone", "QCShieldSessionMinutes"):
+        for legacy in ("SessionLimit", "expiresAt", "Hẹn giờ", "QCShieldSessionMinutes"):
             for folder in ("App", "Tunnel", "Shared"):
                 for path in (ROOT / folder).glob("*.swift"):
                     self.assertNotIn(legacy, path.read_text())
+
+    def test_preset_is_not_an_editor(self):
+        views = (ROOT / "App" / "GroupViews.swift").read_text()
+        preset = views.split("struct BuiltInCard: View")[1].split("struct GroupCard: View")[0]
+        self.assertEqual(preset.count("Toggle("), 1)
+        for forbidden in ["entry.host", "ForEach(", "Menu {", "DomainEditor(", "GroupEditor("]:
+            self.assertNotIn(forbidden, preset)
+        self.assertIn("ForEach(store.book.personal)", views)
+        self.assertIn("group.visibleEntries", views)
+        self.assertIn("store.book.addTarget", (ROOT / "App/QCShieldApp.swift").read_text())
+        for name in DOMAINS:
+            for source in (ROOT / "App").glob("*.swift"):
+                self.assertNotIn(name, source.read_text())
 
     def test_exact_list(self):
         self.assertEqual(DOMAINS, [

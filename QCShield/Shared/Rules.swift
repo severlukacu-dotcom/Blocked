@@ -67,6 +67,16 @@ struct BlockGroup: Codable, Identifiable, Equatable {
     var symbol: String = "folder.fill"
     var enabled = true
     var entries: [DomainRule] = []
+    // Missing in 1.4 files. After migration, the name never determines permissions.
+    enum Origin: String, Codable { case builtIn, personal }
+    var origin: Origin? = .personal
+    static let builtInName = "Block My iPhone"
+    var isBuiltIn: Bool { origin == .builtIn }
+    var visibleEntries: [DomainRule] { isBuiltIn ? [] : entries }
+    func matches(_ query: String) -> Bool {
+        query.isEmpty || name.localizedCaseInsensitiveContains(query) ||
+            visibleEntries.contains { $0.host.localizedCaseInsensitiveContains(query) }
+    }
     var selected: [String] { entries.filter(\.enabled).map(\.host) }
     static let symbols = ["folder.fill", "globe", "gamecontroller.fill", "briefcase.fill",
                           "moon.fill", "cart.fill", "play.rectangle.fill", "bubble.left.and.bubble.right.fill"]
@@ -74,6 +84,9 @@ struct BlockGroup: Codable, Identifiable, Equatable {
 
 struct RuleBook: Codable, Equatable {
     var groups: [BlockGroup]
+    var builtIn: BlockGroup? { groups.first(where: \.isBuiltIn) }
+    var personal: [BlockGroup] { groups.filter { !$0.isBuiltIn } }
+    var addTarget: BlockGroup? { personal.first(where: \.enabled) ?? personal.first }
     var active: [String] {
         Array(Set(groups.filter(\.enabled).flatMap(\.selected))).sorted()
     }
@@ -85,20 +98,99 @@ struct RuleBook: Codable, Equatable {
             return RuleBook(groups: [])
         }
         let names = DomainBatch(data).hosts
-        return RuleBook(groups: [BlockGroup(name: "Dịch vụ Apple", symbol: "globe",
-                                              entries: names.map { DomainRule(host: $0) })])
+        guard names.count == 11 else { return RuleBook(groups: []) }
+        return RuleBook(groups: [BlockGroup(name: BlockGroup.builtInName, symbol: "lock.shield.fill",
+                                           entries: names.map { DomainRule(host: $0) }, origin: .builtIn)])
+    }
+
+    /// 1.4 used random IDs for all groups, including the original. Match its
+    /// former title and bundled contents only for records with no origin tag.
+    mutating func migrate(file: URL? = Bundle.main.url(forResource: "domains", withExtension: "txt")) {
+        guard builtIn == nil, var preset = Self.defaults(file: file).builtIn else { return }
+        let original = preset.entries.map(\.host)
+        let hosts = Set(original)
+        var custom: [BlockGroup] = []
+        var selected = Set<String>()
+        var found = false
+        var extra: [DomainRule] = []
+        var extraEnabled = false
+        for var old in groups {
+            let numberedCopy = old.name.hasPrefix("Dịch vụ Apple ") &&
+                Int(old.name.dropFirst("Dịch vụ Apple ".count)) != nil &&
+                old.symbol == "globe" && old.entries.map(\.host) == original
+            let originalGroup = old.name == "Dịch vụ Apple" &&
+                old.entries.contains { hosts.contains($0.host) } &&
+                (old.symbol == "globe" || hosts.isSubset(of: Set(old.entries.map(\.host))))
+            guard old.origin == nil && (originalGroup || numberedCopy) else {
+                old.origin = .personal
+                custom.append(old)
+                continue
+            }
+            if !found { preset.id = old.id }
+            found = true
+            if old.enabled { selected.formUnion(old.selected.filter { hosts.contains($0) }) }
+            if originalGroup {
+                extra = old.entries.filter { !hosts.contains($0.host) }
+                extraEnabled = old.enabled
+            }
+        }
+        // Don't reactivate a previously deleted or switched-off group.
+        preset.enabled = !selected.isEmpty
+        if preset.enabled {
+            for i in preset.entries.indices {
+                preset.entries[i].enabled = selected.contains(preset.entries[i].host)
+            }
+        }
+        if !extra.isEmpty {
+            var title = "Tên miền bổ sung"
+            var n = 2
+            while custom.contains(where: { $0.name.caseInsensitiveCompare(title) == .orderedSame }) {
+                title = "Tên miền bổ sung \(n)"
+                n += 1
+            }
+            custom.append(BlockGroup(name: title, enabled: extraEnabled, entries: extra))
+        }
+        groups = [preset] + custom
+    }
+
+    mutating func setBuiltIn(_ enabled: Bool) {
+        guard let index = groups.firstIndex(where: \.isBuiltIn) else { return }
+        groups[index].enabled = enabled
+        // Turning the new single switch on explicitly selects the entire preset.
+        if enabled {
+            for i in groups[index].entries.indices { groups[index].entries[i].enabled = true }
+        }
+    }
+
+    @discardableResult
+    mutating func editPersonal(_ id: UUID, _ edit: (inout BlockGroup) -> Void) -> Bool {
+        guard let i = groups.firstIndex(where: { $0.id == id && !$0.isBuiltIn }) else { return false }
+        var changed = groups[i]
+        edit(&changed)
+        guard !changed.isBuiltIn, changed.id == id else { return false }
+        groups[i] = changed
+        return true
+    }
+
+    mutating func removePersonal(_ id: UUID) {
+        groups.removeAll { $0.id == id && !$0.isBuiltIn }
+    }
+
+    mutating func addPersonal(_ group: BlockGroup) {
+        guard !group.isBuiltIn else { return }
+        groups.insert(group, at: builtIn == nil ? 0 : 1)
     }
 
     func hasName(_ value: String, except: UUID? = nil) -> Bool {
         groups.contains { $0.id != except && $0.name.caseInsensitiveCompare(value) == .orderedSame }
     }
 
-    func coveringRule(for host: String, excluding: UUID? = nil) -> String? {
+    func coverageLabel(for host: String, excluding: UUID? = nil) -> String? {
         let parents = Set(Hostname.ancestors(host))
         for group in groups where group.enabled {
             if let rule = group.entries.first(where: {
                 $0.id != excluding && $0.enabled && ($0.host == host || parents.contains($0.host))
-            }) { return rule.host }
+            }) { return group.isBuiltIn ? group.name : rule.host }
         }
         return nil
     }

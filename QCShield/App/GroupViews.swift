@@ -1,5 +1,36 @@
 import SwiftUI
 
+/// A separate row prevents the preset's entries, menus and accessibility
+/// text from being created even when all personal groups are expanded.
+struct BuiltInCard: View {
+    let group: BlockGroup
+    let setEnabled: (Bool) -> Void
+
+    var body: some View {
+        Toggle(isOn: Binding(get: { group.enabled }, set: setEnabled)) {
+            HStack(spacing: 12) {
+                Image(systemName: "lock.shield.fill")
+                    .font(.title3)
+                    .foregroundStyle(group.enabled ? Palette.tint : Color.secondary)
+                    .frame(width: 40, height: 40)
+                    .background(Palette.tint.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(BlockGroup.builtInName).font(.headline)
+                    if group.enabled && group.selected.count < group.entries.count {
+                        Text("Đang giữ lựa chọn cũ. Tắt rồi bật lại để chọn cả nhóm.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+        .toggleStyle(.switch)
+        .accessibilityIdentifier("builtInGroup")
+        .padding(16)
+        .background(Palette.panel, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+}
+
 struct GroupCard: View {
     @ObservedObject var store: GroupStore
     let group: BlockGroup
@@ -11,8 +42,8 @@ struct GroupCard: View {
     let deleteRule: (DomainRule) -> Void
 
     private var entries: [DomainRule] {
-        if query.isEmpty || group.name.localizedCaseInsensitiveContains(query) { return group.entries }
-        return group.entries.filter { $0.host.localizedCaseInsensitiveContains(query) }
+        if query.isEmpty || group.name.localizedCaseInsensitiveContains(query) { return group.visibleEntries }
+        return group.visibleEntries.filter { $0.host.localizedCaseInsensitiveContains(query) }
     }
 
     var body: some View {
@@ -94,7 +125,7 @@ struct GroupCard: View {
                             .foregroundStyle(group.enabled && entry.enabled ? Color.primary : Color.secondary)
                             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                         if (!entry.enabled || !group.enabled),
-                           let parent = store.book.coveringRule(for: entry.host, excluding: entry.id) {
+                           let parent = store.book.coverageLabel(for: entry.host, excluding: entry.id) {
                             Text("Vẫn nằm trong quy tắc \(parent)").font(.caption)
                                 .foregroundStyle(.secondary).multilineTextAlignment(.leading)
                         }
@@ -200,7 +231,7 @@ struct GroupEditor: View {
             success = store.update(group.id) { $0.name = clean; $0.symbol = symbol }
         } else {
             let created = BlockGroup(name: clean, symbol: symbol, entries: batch.hosts.map { DomainRule(host: $0) })
-            success = store.change { $0.groups.insert(created, at: 0) }
+            success = store.change { $0.addPersonal(created) }
         }
         if success { dismiss() }
     }
@@ -217,7 +248,8 @@ struct DomainEditor: View {
     init(store: GroupStore, group: BlockGroup?, rule: DomainRule?) {
         self.store = store
         self.rule = rule
-        _groupID = State(initialValue: group?.id)
+        _groupID = State(initialValue: group?.isBuiltIn == false ? group?.id : nil)
+        _newName = State(initialValue: store.book.personal.isEmpty ? "Cá nhân" : "")
         _input = State(initialValue: rule?.host ?? "")
     }
     private var current: BlockGroup? { groupID.flatMap { store.group($0) } }
@@ -239,7 +271,7 @@ struct DomainEditor: View {
                 if rule == nil {
                     Section("Nhóm chặn") {
                         Picker("Thêm vào", selection: $groupID) {
-                            ForEach(store.book.groups) { group in
+                            ForEach(store.book.personal) { group in
                                 Text(group.name).tag(Optional(group.id))
                             }
                             Text("Tạo nhóm mới").tag(nil as UUID?)
@@ -284,7 +316,7 @@ struct DomainEditor: View {
             }
         } else {
             let group = BlockGroup(name: clean, entries: added)
-            success = store.change { $0.groups.insert(group, at: 0) }
+            success = store.change { $0.addPersonal(group) }
         }
         if success { dismiss() }
     }
