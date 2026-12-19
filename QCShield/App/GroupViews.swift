@@ -19,7 +19,10 @@ struct BuiltInCard: View {
                                     in: RoundedRectangle(cornerRadius: 15))
                     VStack(alignment: .leading, spacing: 4) {
                         Text(BlockGroup.builtInName).font(.headline)
-                        Text(access.label).font(.caption.weight(.medium)).foregroundStyle(Palette.tint)
+                        Group {
+                            if access.unlocked { KeyCountdown(access: access) }
+                            else { Text(access.label) }
+                        }.font(.caption.weight(.medium)).foregroundStyle(Palette.tint)
                         if access.unlocked && group.enabled && group.selected.count < group.entries.count {
                             Text("Tắt rồi bật lại để chọn cả nhóm.").font(.caption).foregroundStyle(.secondary)
                         }

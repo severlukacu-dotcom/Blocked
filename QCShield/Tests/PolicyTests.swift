@@ -39,6 +39,15 @@ enum PolicyTests {
             precondition(Grant(server: 1000, deadline: 1000 + span, suffix: "123456", token: nil).validFor == lease)
         }
         print("Passed locked preset, mixed VPN scope, legacy profile rejection, key syntax and lease limits")
+        precondition(KeyClock.format(-10) == "Đã hết hạn" && KeyClock.format(0) == "Đã hết hạn")
+        precondition(KeyClock.format(29) == "00:00:29" && KeyClock.format(3600) == "01:00:00")
+        precondition(KeyClock.format(90061) == "1 ngày 01:01:01")
+        precondition(HardwareName.model("iPhone17,2") == "iPhone 16 Pro Max")
+        precondition(HardwareName.model("iPhone99,1") == "iPhone99,1")
+        let example = Data(#"{"server":1000,"deadline":1020,"suffix":"123456","deviceLimit":4,"uid":"test"}"#.utf8)
+        let decodedKey = try JSONDecoder().decode(Grant.self, from: example)
+        precondition(decodedKey.deviceLimit == 4 && decodedKey.validFor == 20 && decodedKey.uid == "test")
+        print("Passed model labels, multi-device reply, key countdown and expiration")
         try testPersonalTools(book)
         let preset = book.builtIn!
         precondition(preset.name == "Block My iPhone" && preset.visibleEntries.isEmpty)

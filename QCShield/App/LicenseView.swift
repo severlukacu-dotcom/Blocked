@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct LicenseView: View {
     @ObservedObject var access: LicenseStore
@@ -15,6 +16,7 @@ struct LicenseView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     header
+                    devicePanel
                     VStack(alignment: .leading, spacing: 14) {
                         if let suffix = access.suffix {
                             HStack {
@@ -25,6 +27,13 @@ struct LicenseView: View {
                                 }.disabled(access.checking)
                             }
                             Divider()
+                        }
+                        if access.needsRegistration && access.unlocked {
+                            Text("Key 1.7 vẫn giữ nguyên thời hạn. Nhấn cập nhật để đăng ký thông tin máy này.")
+                                .font(.subheadline)
+                            Button("Cập nhật thiết bị") {
+                                Task { _ = await access.activate() }
+                            }.disabled(access.checking || vpn.canStop)
                         }
                         if !access.unlocked {
                             Text("Key kích hoạt").font(.headline)
@@ -58,7 +67,7 @@ struct LicenseView: View {
                             }.buttonStyle(.borderedProminent)
                                 .disabled(Activation.clean(input) == nil || access.checking || vpn.runningPreset)
                         }
-                        if access.checking { ProgressView("Đang xác thực…") }
+                        if access.checking && !access.unlocked { ProgressView("Đang xác thực…") }
                         if let issue = access.issue {
                             Label(issue, systemImage: "exclamationmark.circle").font(.subheadline).foregroundStyle(.orange)
                         }
@@ -75,9 +84,9 @@ struct LicenseView: View {
                     }.padding(18).background(Palette.panel, in: RoundedRectangle(cornerRadius: 22))
 
                     VStack(alignment: .leading, spacing: 17) {
-                        detail("iphone", "Một key cho một thiết bị", "Thời hạn tính từ lần kích hoạt đầu tiên. Khi đổi máy, nhờ quản trị viên cấp lại key.")
+                        detail("iphone", "Key một máy và nhiều máy", "Tất cả thiết bị dùng chung hạn từ lần kích hoạt đầu. Khi cài lại, nhập key cũ để tiếp tục thời gian còn lại.")
                         detail("clock.badge.checkmark", "Gia hạn và thu hồi", "Nhấn Kiểm tra lại sau khi được gia hạn. Nếu key hết hiệu lực, các nhóm cá nhân vẫn dùng được.")
-                        detail("lock.shield", "Xác thực trực tuyến", "Máy chủ nhận key và mã ngẫu nhiên của ứng dụng khi kích hoạt. Các lần sau chỉ gửi mã phiên. Danh sách DNS không được gửi đi.")
+                        detail("lock.shield", "Xác thực trực tuyến", "Chỉ gửi mã phiên khi kiểm tra. Danh sách DNS và tên cá nhân của iPhone không được gửi đi.")
                     }.padding(.horizontal, 5)
                     Text("Khi chạy, VPN kiểm tra key khoảng mỗi phút. Mất mạng quá 3 phút có thể khiến nhóm bị tắt sớm hơn hạn.")
                         .font(.footnote).foregroundStyle(.secondary)
@@ -95,6 +104,40 @@ struct LicenseView: View {
         }.tint(Palette.tint)
     }
 
+    private var devicePanel: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                Image(systemName: "iphone").font(.title).foregroundStyle(Palette.tint)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(access.model).font(.headline)
+                    Text(access.os).font(.subheadline).foregroundStyle(.secondary)
+                }
+                Spacer()
+                if let limit = access.grant?.deviceLimit {
+                    Text(limit == 1 ? "1 máy" : "Tối đa \(limit) máy")
+                        .font(.caption.bold()).foregroundStyle(Palette.tint)
+                        .padding(8).background(Palette.tint.opacity(0.1), in: Capsule())
+                }
+            }
+            Divider()
+            HStack {
+                Text("UID").font(.caption.bold()).foregroundStyle(.secondary)
+                Text(access.uid.isEmpty ? "Chưa có" : access.uid).font(.caption.monospaced())
+                    .lineLimit(1).minimumScaleFactor(0.75).textSelection(.enabled).privacySensitive()
+                Spacer(minLength: 0)
+                if !access.uid.isEmpty {
+                    Button {
+                        UIPasteboard.general.string = access.uid
+                    } label: {
+                        Image(systemName: "doc.on.doc").frame(width: 34, height: 34)
+                    }.accessibilityLabel("Sao chép UID QCShield")
+                }
+            }
+            Text("Khi bạn kích hoạt hoặc cập nhật, quản trị viên sẽ thấy mẫu máy, phiên bản hệ điều hành và UID riêng của QCShield.")
+                .font(.footnote).foregroundStyle(.secondary)
+        }.padding(16).background(Palette.panel, in: RoundedRectangle(cornerRadius: 21))
+    }
+
     private var header: some View {
         HStack(spacing: 14) {
             Image(systemName: access.unlocked ? "checkmark.shield.fill" : "lock.shield.fill")
@@ -102,7 +145,12 @@ struct LicenseView: View {
                 .frame(width: 58, height: 66).background(.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 19))
             VStack(alignment: .leading, spacing: 6) {
                 Text(BlockGroup.builtInName).font(.title3.bold())
-                Text(access.unlocked ? access.label : "Chưa kích hoạt").font(.subheadline).foregroundStyle(Palette.mint)
+                if access.unlocked {
+                    KeyCountdown(access: access).font(.headline).foregroundStyle(Palette.mint)
+                    Text(access.label).font(.footnote).foregroundStyle(.white.opacity(0.85))
+                } else {
+                    Text(access.suffix == nil ? "Chưa kích hoạt" : access.label).font(.subheadline).foregroundStyle(Palette.mint)
+                }
             }
             Spacer(minLength: 0)
         }.padding(20).foregroundStyle(.white)
@@ -117,6 +165,16 @@ struct LicenseView: View {
                 Text(title).font(.subheadline.bold())
                 Text(description).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
+        }
+    }
+}
+
+struct KeyCountdown: View {
+    @ObservedObject var access: LicenseStore
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { _ in
+            let seconds = access.remaining
+            Text((seconds > 0 ? "Còn " : "") + KeyClock.format(seconds)).monospacedDigit()
         }
     }
 }

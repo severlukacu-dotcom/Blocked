@@ -120,8 +120,9 @@ struct Dashboard: View {
         }
         .tint(Palette.tint)
         .task {
-            await vpn.refresh()
+            async let loadVPN: Void = vpn.refresh()
             await access.refresh(force: true)
+            await loadVPN
             #if targetEnvironment(simulator)
             let args = ProcessInfo.processInfo.arguments
             if args.contains("-CheckKeychain") { access.verifySimulatorStorage() }
@@ -131,7 +132,10 @@ struct Dashboard: View {
             #endif
         }
         .onChange(of: phase) { state in
-            if state == .active { Task { await vpn.refresh(); await access.refresh(force: true) } }
+            if state == .active {
+                Task { await vpn.refresh() }
+                Task { await access.refresh() }
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: .NEVPNStatusDidChange)) { _ in
             vpn.updateStatus()
@@ -148,7 +152,7 @@ struct Dashboard: View {
                     Image(systemName: "checkmark.shield.fill").font(.title2)
                         .foregroundStyle(Palette.tint)
                     Text("QCShield").font(.system(.title2, design: .rounded, weight: .bold))
-                    Text("1.7").font(.caption2.bold()).foregroundStyle(Palette.tint)
+                    Text("1.8").font(.caption2.bold()).foregroundStyle(Palette.tint)
                         .padding(.horizontal, 8).padding(.vertical, 4).background(Palette.tint.opacity(0.12), in: Capsule())
                     Spacer()
                     if store.canUndo {

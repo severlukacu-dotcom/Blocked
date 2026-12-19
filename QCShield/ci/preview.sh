@@ -28,7 +28,7 @@ xcrun simctl io "$udid" screenshot build/screens/QCShield-Light.png
 xcrun simctl terminate "$udid" com.quocchien.QCShield
 container=$(xcrun simctl get_app_container "$udid" com.quocchien.QCShield data)
 test -f "$container/Library/Caches/qc-keychain-ok"
-echo "Passed simulator Keychain create, update and read using the default access group"
+echo "Passed simulator Keychain create, update and read and reinstall marker reset with stable device UID"
 python3 - "$container" <<'FIXTURE'
 import json,sys,uuid
 from pathlib import Path

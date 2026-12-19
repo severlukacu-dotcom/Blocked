@@ -2,25 +2,31 @@
 
 [![Build QCShield IPA](https://github.com/severlukacu-dotcom/Blocked/actions/workflows/qcshield.yml/badge.svg)](https://github.com/severlukacu-dotcom/Blocked/actions/workflows/qcshield.yml)
 
-QCShield dùng VPN cục bộ để lọc một nhóm truy vấn DNS trên iPhone và iPad chạy iOS/iPadOS 16 trở lên. Ứng dụng có giao diện tiếng Việt. Bản 1.7 thêm xác thực trực tuyến cho nhóm có sẵn, giao diện mới và chế độ chỉ xem nhóm đang chọn. Ứng dụng không còn hẹn giờ tự tắt. Bộ lọc mặc định tắt và không tự kết nối.
+QCShield dùng VPN cục bộ để lọc một nhóm truy vấn DNS trên iPhone và iPad chạy iOS/iPadOS 16 trở lên. Ứng dụng có giao diện tiếng Việt. Bản 1.8 hiển thị thông tin thiết bị, thời gian còn lại và hỗ trợ key một hoặc nhiều máy. Ứng dụng không còn hẹn giờ tự tắt. Bộ lọc mặc định tắt và không tự kết nối.
 
 **Cân nhắc trước khi bật.** Thông báo đẩy, ứng dụng Tìm, đăng nhập Tài khoản Apple, đồng bộ iCloud, Chuyển tiếp bảo mật, thiết lập hoặc cập nhật thiết bị có thể bị gián đoạn. Tránh thử trên thiết bị đang cần nhận thông báo quan trọng. VPN khác có thể bị ngắt khi bật QCShield.
 
-## Key kích hoạt trong bản 1.7
+## Key kích hoạt trong bản 1.8
+
+**Cập nhật từ 1.7**. Các key cũ mặc định dùng cho một máy và giữ nguyên hạn. Khi cài đè lên bản đã kích hoạt, tắt VPN rồi mở **Block My iPhone → Cập nhật thiết bị** để gửi thông tin máy mà không cần nhập lại mã. Người dùng phiên bản 1.7 nên nâng cấp trước khi kích hoạt key mới.
 
 **Trên iPhone**. Chọn **Block My iPhone → Kích hoạt bằng key**, dán mã QC- do quản trị viên cấp, nhấn **Kích hoạt**. Kiểm tra nhóm đã chọn và bật nút nguồn hoặc áp dụng thay đổi. Nhóm cá nhân, sao lưu, khôi phục và chỉnh sửa vẫn dùng được khi chưa có key. Nút lọc cạnh ô tìm kiếm chỉ hiện các nhóm cá nhân đang chọn.
 
-**Quản trị**. Trên [trang quản trị QCShield](https://qcshield-quocchien.chi-n-su-4894.chatgpt.site), đăng nhập bằng tài khoản chủ sở hữu. Chọn **Tạo key mới**, nhập tên gợi nhớ và thời hạn theo phút, giờ hoặc ngày. Sao chép ngay vì mã đầy đủ chỉ xuất hiện khi cấp. Tìm theo tên hoặc sáu ký tự cuối và chọn **Quản lý**.
+**Quản trị**. Trên [trang quản trị QCShield](https://qcshield-quocchien.chi-n-su-4894.chatgpt.site), đăng nhập bằng tài khoản chủ sở hữu. Chọn **Tạo key mới**, nhập tên gợi nhớ, chọn **Một máy** hoặc **Nhiều máy** (2 đến 100), rồi nhập thời hạn theo phút, giờ hoặc ngày. Sao chép ngay vì mã đầy đủ chỉ xuất hiện khi cấp. Tìm theo tên, sáu ký tự cuối, UID hoặc mẫu máy rồi chọn **Quản lý**. Mỗi trang hiển thị tối đa 25 key. Giờ trên trang quản trị được hiển thị theo giờ Việt Nam.
 
 | Thao tác | Tác dụng |
 | --- | --- |
+| Thiết bị | Xem mẫu máy, phiên bản hệ điều hành, UID riêng và ngày đăng ký. Khóa một máy vẫn giữ chỗ. Gỡ máy sẽ ngắt phiên và giải phóng chỗ, không ngăn người giữ mã đăng ký lại. |
+| Giới hạn thiết bị | Thay đổi số máy. Muốn giảm xuống dưới số máy đang đăng ký, cần gỡ bớt máy trước. |
 | Gia hạn | Cộng vào hạn cũ. Nếu đã hết hạn, tính từ hiện tại. Trước khi kích hoạt, chỉ tăng thời lượng sử dụng sau kích hoạt. |
 | Đặt lại thời hạn | Thay thời lượng chờ kích hoạt, hoặc đặt hạn mới tính từ bây giờ cho key đã dùng. |
 | Thu hồi / mở lại | Ngừng hoặc cho phép sử dụng lại, thời gian vẫn trôi. |
-| Cấp lại cho máy khác | Vô hiệu hóa mã và phiên cũ, cấp mã mới giữ hạn và trạng thái thu hồi. |
+| Cấp lại key | Vô hiệu hóa mã và tất cả phiên cũ, xóa liên kết các máy rồi cấp mã mới giữ hạn, giới hạn và trạng thái thu hồi. |
 | Xóa vĩnh viễn | Xóa bản ghi trên máy chủ, không thể hoàn tác. |
 
-Một key gắn với một định danh ngẫu nhiên trong Keychain của thiết bị. Hạn tính từ lần kích hoạt đầu tiên theo giờ máy chủ. Gỡ key trong ứng dụng chỉ xóa mã phiên trên máy. Đổi tài khoản ký, xóa Keychain hoặc đổi thiết bị có thể cần cấp lại mã. Không gửi danh sách tên miền đến dịch vụ key. Bản sao dữ liệu nhóm không chứa key hoặc mã phiên.
+**Thời gian và cài lại**. Mọi máy chung một hạn theo giờ máy chủ, tính từ lần kích hoạt đầu tiên. Đồng hồ vẫn chạy khi gỡ app, tắt VPN hoặc tắt máy. Khi cài lại, nhập key cũ để tiếp tục phần thời gian còn lại. Nếu UID cũ vẫn còn trong Keychain, thiết bị dùng lại chỗ đã đăng ký. Nếu Keychain mất hoặc chữ ký thay đổi, quản trị viên có thể gỡ UID cũ để dành chỗ. Key hết hạn hoặc bị thu hồi không tự hoạt động lại. Trạng thái đã lưu chỉ giúp hiển thị nhanh, không cấp quyền ngoại tuyến.
+
+**Thông tin thiết bị**. Trước khi gửi, ứng dụng hiển thị mẫu máy, phiên bản hệ điều hành và UID riêng của QCShield. UID hiển thị gồm 24 ký tự lấy từ giá trị băm của mã ngẫu nhiên trong Keychain. Đây không phải UDID phần cứng. Khi kích hoạt hoặc cập nhật, máy chủ lưu mẫu máy, phiên bản hệ điều hành, thời điểm đăng ký và thông tin liên kết dưới dạng băm. Tên riêng do người dùng đặt, số sê-ri, IMEI và danh sách DNS không được gửi. Bản sao nhóm cá nhân không chứa key, mã thiết bị hay mã phiên. Thông tin mẫu máy và phiên bản hệ điều hành là dữ liệu do ứng dụng báo tại lúc đăng ký.
 
 Để dùng nhóm có sẵn, cần mạng khi kích hoạt và khi khởi động VPN từ ứng dụng. Tiện ích nhận mã phiên khi khởi chạy, không lưu vào cấu hình VPN, kiểm tra lại khoảng 60 giây một lần và chỉ giữ quyền tối đa 180 giây sau lần xác thực thành công gần nhất hoặc đến hạn nếu sớm hơn. Nếu mất quyền, tiện ích áp dụng lại nhóm riêng còn hiệu lực hoặc dừng khi không còn nhóm. Việc chuyển cấu hình có thể làm VPN gián đoạn. Khi nâng cấp từ bản cũ, tắt VPN cũ và mở từ QCShield để tạo cấu hình mới.
 
