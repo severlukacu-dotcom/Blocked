@@ -29,6 +29,7 @@ enum Editor: Identifiable {
     case backup
     case license
     case tools
+    case modules
     var id: String {
         switch self {
         case .group(let g): return "g" + (g?.id.uuidString ?? "new")
@@ -37,6 +38,7 @@ enum Editor: Identifiable {
         case .backup: return "backup"
         case .license: return "license"
         case .tools: return "tools"
+        case .modules: return "modules"
         }
     }
 }
@@ -79,6 +81,7 @@ struct Dashboard: View {
                                 }
                         }
                     case .license: LicenseView(access: access, vpn: vpn, store: store)
+                    case .modules: ModuleView()
                     case .tools: ToolsView(openLicense: { sheet = .license }, access: access, vpn: vpn, store: store)
                     }
                 }
@@ -130,6 +133,7 @@ struct Dashboard: View {
             if args.contains("-PreviewBackup") { sheet = .backup }
             if args.contains("-PreviewKey") { sheet = .license }
             if args.contains("-PreviewTools") { sheet = .tools }
+            if args.contains("-PreviewModules") { sheet = .modules }
             #endif
         }
         .onChange(of: phase) { state in
@@ -153,7 +157,7 @@ struct Dashboard: View {
                     Image(systemName: "checkmark.shield.fill").font(.title2)
                         .foregroundStyle(Palette.tint)
                     Text("QCShield").font(.system(.title2, design: .rounded, weight: .bold))
-                    Text("1.9.1").font(.caption2.bold()).foregroundStyle(Palette.tint)
+                    Text(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.0").font(.caption2.bold()).foregroundStyle(Palette.tint)
                         .padding(.horizontal, 8).padding(.vertical, 4).background(Palette.tint.opacity(0.12), in: Capsule())
                     Spacer()
                     if store.canUndo {
@@ -181,6 +185,20 @@ struct Dashboard: View {
                     action("Tạo nhóm", "folder.badge.plus") { activeOnly = false; sheet = .group(nil) }
                     action("Sao lưu", "externaldrive.fill") { sheet = .backup }
                 }
+                Button { sheet = .modules } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "square.stack.3d.up.fill").font(.title3)
+                            .foregroundStyle(Palette.tint).frame(width: 40, height: 40)
+                            .background(Palette.tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Module").font(.headline)
+                            Text("Nhập tệp và mô phỏng trên máy").font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.subheadline.bold()).foregroundStyle(.secondary)
+                    }
+                    .padding(14).background(Palette.panel, in: RoundedRectangle(cornerRadius: 19))
+                }.buttonStyle(.plain)
                 HStack {
                     Text("Nhóm cá nhân").font(.system(.title3, design: .rounded, weight: .bold))
                     Text("\(filtered.count)").font(.caption.bold()).foregroundStyle(Palette.tint)

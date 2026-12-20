@@ -10,7 +10,7 @@ plutil -lint QCShield.xcodeproj/project.pbxproj App/Info.plist Tunnel/Info.plist
 mkdir -p build
 xcrun clang -std=c11 -Wall -Wextra -Werror -c Tunnel/DNSPacket.c -o build/packet.o
 xcrun swiftc -import-objc-header Tunnel/DNSPacket.h Shared/Rules.swift Shared/Policy.swift Shared/Activation.swift Tunnel/DNSFilter.swift \
-  App/PersonalRules.swift Tests/PersonalTests.swift Tests/PolicyTests.swift build/packet.o -o build/check-policy
+  App/LocalModule.swift Tests/ModuleTests.swift App/PersonalRules.swift Tests/PersonalTests.swift Tests/PolicyTests.swift build/packet.o -o build/check-policy
 ./build/check-policy
 if [[ "${GITHUB_ACTIONS:-false}" == true ]]; then
   # No live credentials. Check that the API is reachable and refuses a dummy session.

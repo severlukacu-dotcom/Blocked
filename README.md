@@ -2,9 +2,17 @@
 
 [![Build QCShield IPA](https://github.com/severlukacu-dotcom/Blocked/actions/workflows/qcshield.yml/badge.svg)](https://github.com/severlukacu-dotcom/Blocked/actions/workflows/qcshield.yml)
 
-QCShield dùng VPN cục bộ để lọc một nhóm truy vấn DNS trên iPhone và iPad chạy iOS/iPadOS 16 trở lên. Ứng dụng có giao diện tiếng Việt. Bản 1.9.1 tính thời hạn riêng cho từng thiết bị và hỗ trợ tối đa 10.000 máy trên một key. Ứng dụng không còn hẹn giờ tự tắt. Bộ lọc mặc định tắt và không tự kết nối.
+QCShield dùng VPN cục bộ để lọc một nhóm truy vấn DNS trên iPhone và iPad chạy iOS/iPadOS 16 trở lên. Ứng dụng có giao diện tiếng Việt. Bản 2.0 tính thời hạn riêng cho từng thiết bị và hỗ trợ tối đa 10.000 máy trên một key. Ứng dụng không còn hẹn giờ tự tắt. Bộ lọc mặc định tắt và không tự kết nối.
 
 **Cân nhắc trước khi bật.** Thông báo đẩy, ứng dụng Tìm, đăng nhập Tài khoản Apple, đồng bộ iCloud, Chuyển tiếp bảo mật, thiết lập hoặc cập nhật thiết bị có thể bị gián đoạn. Tránh thử trên thiết bị đang cần nhận thông báo quan trọng. VPN khác có thể bị ngắt khi bật QCShield.
+
+## Module trong bản 2.0
+
+Mở **Module**, bật **Locket**, chọn **Có ảnh**, **Trống** hoặc **Lỗi mẫu** rồi nhấn **Chạy thử**. Bạn có thể thử cả ba trạng thái mà không bật VPN hay cấp quyền truy cập ảnh. Module mới mặc định tắt.
+
+Chọn **Nhập tệp** để mở [tệp mẫu](QCShield/Examples/Locket.txt) dạng UTF-8 tối đa 1 MB hoặc chọn **Dán nội dung**. Đặt dòng `#!name=` ở đầu tệp, theo sau là tên từ 1 đến 80 ký tự. Có thể thêm một dòng `#!desc=` với mô tả tối đa 500 ký tự. Kiểm tra thông tin rồi nhấn **Thêm module**. Nếu trùng tên, **Thay thế** sẽ cập nhật mô tả và tắt công tắc. Danh sách lưu tối đa 100 mục trên máy, tách riêng khỏi bản sao nhóm DNS.
+
+QCShield chỉ lấy tên và mô tả từ phần đầu tệp. Mọi module dùng cùng album minh họa có sẵn trong QCShield. Tính năng này bỏ qua script và MITM, không gửi yêu cầu giao dịch, không thay đổi quyền của ứng dụng khác hay cấu hình VPN.
 
 ## Key kích hoạt trong bản 1.9
 
