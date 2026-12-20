@@ -42,6 +42,9 @@ struct ToolsView: View {
                     if vpn.status == .connected && !vpn.needsRestart {
                         LabeledContent("Đã chặn trong phiên", value: vpn.counterText)
                         if let counts = vpn.counts {
+                            LabeledContent("Quảng cáo", value: counts.ads.formatted())
+                            LabeledContent("Theo dõi", value: counts.tracking.formatted())
+                            LabeledContent("Khác", value: (counts.blocked - counts.ads - counts.tracking).formatted())
                             LabeledContent("Lỗi gửi phản hồi", value: counts.writeErrors.formatted())
                         }
                         if let time = vpn.readings.updated {
@@ -89,6 +92,9 @@ struct ToolsView: View {
             if allowed.coverageLabel(for: host) != nil {
                 Label("Khớp nhóm đang chọn", systemImage: "checkmark.shield.fill")
                     .foregroundStyle(Palette.tint)
+                if let filter = allowed.privacy.match(host) {
+                    Label(filter.title, systemImage: filter.icon).font(.subheadline)
+                }
                 ForEach(allowed.groups.filter { g in
                     g.enabled && g.selected.contains { host == $0 || host.hasSuffix("." + $0) }
                 }) { group in Label(group.name, systemImage: group.symbol).font(.subheadline) }

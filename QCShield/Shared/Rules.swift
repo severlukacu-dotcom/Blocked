@@ -84,14 +84,21 @@ struct BlockGroup: Codable, Identifiable, Equatable {
 
 struct RuleBook: Codable, Equatable {
     var groups: [BlockGroup]
+    // Optional so pre-2.1 files decode with both filters off.
+    private var savedFilters: FilterPreferences?
+    init(groups: [BlockGroup]) { self.groups = groups }
+    var privacy: FilterPreferences {
+        get { savedFilters ?? FilterPreferences() }
+        set { savedFilters = newValue == FilterPreferences() ? nil : newValue }
+    }
     var builtIn: BlockGroup? { groups.first(where: \.isBuiltIn) }
     var personal: [BlockGroup] { groups.filter { !$0.isBuiltIn } }
     var addTarget: BlockGroup? { personal.first(where: \.enabled) ?? personal.first }
     var active: [String] {
-        Array(Set(groups.filter(\.enabled).flatMap(\.selected))).sorted()
+        Array(Set(groups.filter(\.enabled).flatMap(\.selected)).union(privacy.active)).sorted()
     }
     var activeGroupCount: Int {
-        groups.filter { $0.enabled && $0.entries.contains(where: \.enabled) }.count
+        groups.filter { $0.enabled && $0.entries.contains(where: \.enabled) }.count + privacy.enabled.count
     }
     static func defaults(file: URL? = Bundle.main.url(forResource: "domains", withExtension: "txt")) -> RuleBook {
         guard let file = file, let data = try? String(contentsOf: file, encoding: .utf8) else {
@@ -192,7 +199,7 @@ struct RuleBook: Codable, Equatable {
                 $0.id != excluding && $0.enabled && ($0.host == host || parents.contains($0.host))
             }) { return group.isBuiltIn ? group.name : rule.host }
         }
-        return nil
+        return privacy.match(host)?.title
     }
 
     func store(at url: URL) throws {

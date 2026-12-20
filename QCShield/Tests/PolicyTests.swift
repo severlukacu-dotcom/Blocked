@@ -56,7 +56,7 @@ enum PolicyTests {
         precondition(KeyClock.format(own.deadline - own.server) == "10:00:00")
         precondition(KeyClock.format(later.deadline - later.server) == "07:00:00")
         print("Passed model labels, 10000-seat response, device start, reinstall countdown and legacy decoding")
-        try testLocalModules()
+        try testPrivacyFilters(book)
         try testPersonalTools(book)
         let preset = book.builtIn!
         precondition(preset.name == "Block My iPhone" && preset.visibleEntries.isEmpty)

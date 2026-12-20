@@ -57,7 +57,7 @@ CHECK
 sleep 2
 xcrun simctl io "$udid" screenshot build/screens/QCShield-Dark.png
 # Open the actual editors with the same offline, disposable fixture.
-for page in Modules Key Batch Backup Tools; do
+for page in Privacy Key Batch Backup Tools; do
   xcrun simctl terminate "$udid" com.quocchien.QCShield
   if [[ "$page" == Batch ]]; then xcrun simctl ui "$udid" appearance light; else xcrun simctl ui "$udid" appearance dark; fi
   xcrun simctl launch "$udid" com.quocchien.QCShield -PreviewDashboard "-Preview$page" -AppleLanguages '(vi)' -AppleLocale vi_VN

@@ -89,7 +89,7 @@ struct LicenseView: View {
                         detail("clock.badge.checkmark", "Gia hạn và thu hồi", "Nhấn Kiểm tra lại sau khi được gia hạn. Nếu key hết hiệu lực, các nhóm cá nhân vẫn dùng được.")
                         detail("lock.shield", "Xác thực trực tuyến", "Chỉ gửi mã phiên khi kiểm tra. Danh sách DNS và tên cá nhân của iPhone không được gửi đi.")
                     }.padding(.horizontal, 5)
-                    Text("Khi chạy, VPN kiểm tra key khoảng mỗi phút. Nếu quá 3 phút chưa xác thực lại được, nhóm cần key tạm dừng và tự thử lại. Khi key hết hạn, VPN vẫn bật nhưng chỉ lọc các nhóm cá nhân đã áp dụng.")
+                    Text("Khi chạy, VPN kiểm tra key khoảng mỗi phút. Nếu quá 3 phút chưa xác thực lại được, nhóm cần key tạm dừng và tự thử lại. Khi key hết hạn, VPN vẫn bật nhưng tiếp tục lọc các quy tắc không cần key đã áp dụng.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }.padding(18).frame(maxWidth: 660).frame(maxWidth: .infinity)
             }

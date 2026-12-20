@@ -29,7 +29,7 @@ enum Editor: Identifiable {
     case backup
     case license
     case tools
-    case modules
+    case privacy(PrivacyFilter)
     var id: String {
         switch self {
         case .group(let g): return "g" + (g?.id.uuidString ?? "new")
@@ -38,7 +38,7 @@ enum Editor: Identifiable {
         case .backup: return "backup"
         case .license: return "license"
         case .tools: return "tools"
-        case .modules: return "modules"
+        case .privacy(let kind): return kind.rawValue
         }
     }
 }
@@ -81,7 +81,7 @@ struct Dashboard: View {
                                 }
                         }
                     case .license: LicenseView(access: access, vpn: vpn, store: store)
-                    case .modules: ModuleView()
+                    case .privacy(let kind): PrivacyView(kind: kind, store: store, vpn: vpn)
                     case .tools: ToolsView(openLicense: { sheet = .license }, access: access, vpn: vpn, store: store)
                     }
                 }
@@ -96,7 +96,8 @@ struct Dashboard: View {
                 } message: { snapshot in
                     Text("\(snapshot.domains.count) tên miền cùng các miền con sẽ bị chặn. " +
                          (vpn.canStop ? "VPN sẽ ngắt trong lúc áp dụng. " : "") +
-                         "Lọc dịch vụ Apple có thể ảnh hưởng đến Tìm, thông báo, iCloud và đăng nhập.")
+                         (snapshot.protected ? "Lọc dịch vụ Apple có thể ảnh hưởng đến Tìm, thông báo, iCloud và đăng nhập. " : "") +
+                         (snapshot.privacyZones.isEmpty ? "" : "Nếu nội dung tải lỗi, chạm tên bộ lọc để chỉnh ngoại lệ."))
                 }
                 .alert("Xóa nhóm?", isPresented: Binding(get: { deleting != nil },
                          set: { if !$0 { deleting = nil } }), presenting: deleting) { group in
@@ -133,7 +134,7 @@ struct Dashboard: View {
             if args.contains("-PreviewBackup") { sheet = .backup }
             if args.contains("-PreviewKey") { sheet = .license }
             if args.contains("-PreviewTools") { sheet = .tools }
-            if args.contains("-PreviewModules") { sheet = .modules }
+            if args.contains("-PreviewPrivacy") { sheet = .privacy(.ads) }
             #endif
         }
         .onChange(of: phase) { state in
@@ -157,7 +158,7 @@ struct Dashboard: View {
                     Image(systemName: "checkmark.shield.fill").font(.title2)
                         .foregroundStyle(Palette.tint)
                     Text("QCShield").font(.system(.title2, design: .rounded, weight: .bold))
-                    Text(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.0").font(.caption2.bold()).foregroundStyle(Palette.tint)
+                    Text(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.1").font(.caption2.bold()).foregroundStyle(Palette.tint)
                         .padding(.horizontal, 8).padding(.vertical, 4).background(Palette.tint.opacity(0.12), in: Capsule())
                     Spacer()
                     if store.canUndo {
@@ -174,6 +175,7 @@ struct Dashboard: View {
                 StatusPanel(vpn: vpn, selected: chosen.domains.count, groupCount: allowed.activeGroupCount) {
                     confirmation = chosen
                 }
+                PrivacyCard(store: store, vpn: vpn) { sheet = .privacy($0) }
                 if let preset = allowed.builtIn {
                     BuiltInCard(group: preset, access: access, setEnabled: store.setBuiltIn) { sheet = .license }
                 }
@@ -185,20 +187,6 @@ struct Dashboard: View {
                     action("Tạo nhóm", "folder.badge.plus") { activeOnly = false; sheet = .group(nil) }
                     action("Sao lưu", "externaldrive.fill") { sheet = .backup }
                 }
-                Button { sheet = .modules } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: "square.stack.3d.up.fill").font(.title3)
-                            .foregroundStyle(Palette.tint).frame(width: 40, height: 40)
-                            .background(Palette.tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("Module").font(.headline)
-                            Text("Nhập tệp và mô phỏng trên máy").font(.caption).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Image(systemName: "chevron.right").font(.subheadline.bold()).foregroundStyle(.secondary)
-                    }
-                    .padding(14).background(Palette.panel, in: RoundedRectangle(cornerRadius: 19))
-                }.buttonStyle(.plain)
                 HStack {
                     Text("Nhóm cá nhân").font(.system(.title3, design: .rounded, weight: .bold))
                     Text("\(filtered.count)").font(.caption.bold()).foregroundStyle(Palette.tint)
@@ -356,7 +344,7 @@ private struct StatusPanel: View {
                     }.font(.caption.bold()).foregroundStyle(Palette.mint)
                     Text(title).font(.system(.title2, design: .rounded, weight: .bold))
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(live ? "Chạm để ngắt kết nối" : selected > 0 ? "Chạm nút nguồn để bật" : "Chọn nhóm để bắt đầu")
+                    Text(live ? "Chạm để ngắt kết nối" : selected > 0 ? "Chạm nút nguồn để bật" : "Chọn bộ lọc để bắt đầu")
                         .font(.caption).foregroundStyle(.white.opacity(0.82))
                 }
                 Spacer(minLength: 0)

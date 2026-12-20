@@ -15,6 +15,7 @@ struct Policy {
     let zones: [String]
     let routes: [String]
     private let scope: Set<String>
+    private let privacyZones: Set<String>
 
     init?(_ config: [String: Any]?, rules: URL? = Bundle.main.url(forResource: "domains", withExtension: "txt")) {
         guard config?["includeSubdomains"] as? Bool == true else { return nil }
@@ -33,6 +34,17 @@ struct Policy {
         routes = unique.filter { !Hostname.ancestors($0).contains(where: unique.contains) }.sorted()
         guard !routes.isEmpty else { return nil }
         scope = Set(routes)
+        privacyZones = Set(config?["privacyZones"] as? [String] ?? []).intersection(unique)
+    }
+
+    func category(for host: String) -> PrivacyFilter? {
+        PrivacyFilter.match(host, in: privacyZones)
+    }
+
+    func withoutPreset(_ personal: [String]) -> Policy? {
+        var config = Self.configuration(for: personal)
+        config["privacyZones"] = Array(privacyZones)
+        return Policy(config)
     }
 
     func blocks(_ host: String) -> Bool {
@@ -47,6 +59,8 @@ struct DNSStats: Codable {
     var presetEnded = false
     var waitingForKey = false
     var blocked = 0
+    var ads = 0
+    var tracking = 0
     var writeErrors = 0
     var testName: String?
     var testAnswered = false
@@ -61,11 +75,15 @@ struct DNSStats: Codable {
         testAnswered = false
     }
 
-    mutating func record(host: String, blocked didBlock: Bool, written: Bool) {
+    mutating func record(host: String, blocked didBlock: Bool, written: Bool, category: PrivacyFilter? = nil) {
         guard written else { writeErrors += 1; return }
         guard didBlock else { return }
         if host == testName { testAnswered = true }
-        else { blocked += 1 }
+        else {
+            blocked += 1
+            if category == .ads { ads += 1 }
+            if category == .tracking { tracking += 1 }
+        }
     }
 }
 
@@ -76,8 +94,11 @@ extension DNSStats {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         blocked = try values.decode(Int.self, forKey: .blocked)
         writeErrors = try values.decodeIfPresent(Int.self, forKey: .writeErrors) ?? 0
-        guard blocked >= 0, writeErrors >= 0 else {
-            throw DecodingError.dataCorruptedError(forKey: .blocked, in: values, debugDescription: "Negative DNS count")
+        ads = try values.decodeIfPresent(Int.self, forKey: .ads) ?? 0
+        tracking = try values.decodeIfPresent(Int.self, forKey: .tracking) ?? 0
+        guard blocked >= 0, writeErrors >= 0, ads >= 0, tracking >= 0,
+              ads <= blocked, tracking <= blocked - ads else {
+            throw DecodingError.dataCorruptedError(forKey: .blocked, in: values, debugDescription: "Invalid DNS counts")
         }
         presetEnded = try values.decodeIfPresent(Bool.self, forKey: .presetEnded) ?? false
         waitingForKey = try values.decodeIfPresent(Bool.self, forKey: .waitingForKey) ?? false

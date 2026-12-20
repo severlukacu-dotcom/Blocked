@@ -2,17 +2,18 @@
 
 [![Build QCShield IPA](https://github.com/severlukacu-dotcom/Blocked/actions/workflows/qcshield.yml/badge.svg)](https://github.com/severlukacu-dotcom/Blocked/actions/workflows/qcshield.yml)
 
-QCShield dùng VPN cục bộ để lọc một nhóm truy vấn DNS trên iPhone và iPad chạy iOS/iPadOS 16 trở lên. Ứng dụng có giao diện tiếng Việt. Bản 2.0 tính thời hạn riêng cho từng thiết bị và hỗ trợ tối đa 10.000 máy trên một key. Ứng dụng không còn hẹn giờ tự tắt. Bộ lọc mặc định tắt và không tự kết nối.
+QCShield dùng VPN cục bộ để lọc một nhóm truy vấn DNS trên iPhone và iPad chạy iOS/iPadOS 16 trở lên. Ứng dụng có giao diện tiếng Việt. Bản 2.1 tính thời hạn riêng cho từng thiết bị và hỗ trợ tối đa 10.000 máy trên một key. Ứng dụng không còn hẹn giờ tự tắt. Bộ lọc mặc định tắt và không tự kết nối.
 
-**Cân nhắc trước khi bật.** Thông báo đẩy, ứng dụng Tìm, đăng nhập Tài khoản Apple, đồng bộ iCloud, Chuyển tiếp bảo mật, thiết lập hoặc cập nhật thiết bị có thể bị gián đoạn. Tránh thử trên thiết bị đang cần nhận thông báo quan trọng. VPN khác có thể bị ngắt khi bật QCShield.
+**Cân nhắc trước khi bật Block My iPhone.** Thông báo đẩy, ứng dụng Tìm, đăng nhập Tài khoản Apple, đồng bộ iCloud, Chuyển tiếp bảo mật, thiết lập hoặc cập nhật thiết bị có thể bị gián đoạn. Tránh thử trên thiết bị đang cần nhận thông báo quan trọng. VPN khác có thể bị ngắt khi bật QCShield.
 
-## Module trong bản 2.0
+## Chặn quảng cáo và chống theo dõi trong bản 2.1
 
-Mở **Module**, bật **Locket**, chọn **Có ảnh**, **Trống** hoặc **Lỗi mẫu** rồi nhấn **Chạy thử**. Bạn có thể thử cả ba trạng thái mà không bật VPN hay cấp quyền truy cập ảnh. Module mới mặc định tắt.
+1. Chọn **Chặn quảng cáo** để lọc 80 tên miền quảng cáo ở Việt Nam và quốc tế. Có thể bật riêng **Chống theo dõi** để lọc 20 tên miền đo lường. Hai bộ lọc mặc định tắt, dùng được không cần key, kể cả khi key hết hạn.
+2. Nhấn nút nguồn và xác nhận bật VPN. Nếu đã kết nối, chọn **Áp dụng thay đổi**. Khi cập nhật từ bản cũ, hãy tắt VPN một lần và bật lại trong QCShield.
+3. Chạm tên bộ lọc để tìm tên miền hoặc dán URL. Bỏ chọn một dòng để loại tên miền đó cùng các miền con khỏi bộ lọc. Mở **Chỉ xem ngoại lệ** để kiểm tra hoặc khôi phục. Muốn tắt toàn bộ, dùng công tắc chính. Bản sao lưu nhóm cá nhân không thay đổi các lựa chọn này.
+4. Vào **Công cụ** để tra cứu nhóm nào vẫn chặn một tên miền, kiểm tra DNS và xem số truy vấn bị chặn trong phiên theo ba mục Quảng cáo, Theo dõi và Khác. Truy vấn khớp cả bộ lọc có sẵn và nhóm cá nhân chỉ được tính một lần, ưu tiên bộ lọc có sẵn.
 
-Chọn **Nhập tệp** để mở [tệp mẫu](QCShield/Examples/Locket.txt) dạng UTF-8 tối đa 1 MB hoặc chọn **Dán nội dung**. Đặt dòng `#!name=` ở đầu tệp, theo sau là tên từ 1 đến 80 ký tự. Có thể thêm một dòng `#!desc=` với mô tả tối đa 500 ký tự. Kiểm tra thông tin rồi nhấn **Thêm module**. Nếu trùng tên, **Thay thế** sẽ cập nhật mô tả và tắt công tắc. Danh sách lưu tối đa 100 mục trên máy, tách riêng khỏi bản sao nhóm DNS.
-
-QCShield chỉ lấy tên và mô tả từ phần đầu tệp. Mọi module dùng cùng album minh họa có sẵn trong QCShield. Tính năng này bỏ qua script và MITM, không gửi yêu cầu giao dịch, không thay đổi quyền của ứng dụng khác hay cấu hình VPN.
+Danh sách trong [PrivacyFilters.swift](QCShield/Shared/PrivacyFilters.swift) được đóng gói cùng ứng dụng. Một số tên miền Việt Nam được đối chiếu với [hostsVN](https://github.com/bigdargon/hostsVN) và [ABPVN](https://github.com/abpvn/abpvn). Ứng dụng không tải danh sách từ mạng. [Lọc DNS không thể phân biệt quảng cáo với video nếu dùng chung tên miền](https://adguard.com/en/support/adguard-mini-android/about/about_the_settings/video_browser/youtube_hard_to_block.html). Bộ đếm ghi số phản hồi DNS chặn thành công, mỗi lượt hiển thị quảng cáo có thể phát sinh nhiều truy vấn.
 
 ## Key kích hoạt trong bản 1.9
 
@@ -40,7 +41,7 @@ Khi cập nhật, tắt VPN cũ một lần và bật lại từ QCShield để 
 
 - **Đã chặn** hiển thị 0 khi tắt. Khi kết nối, số này đếm các phản hồi chặn đã gửi thành công trong phiên hiện tại. Truy vấn thử, tên miền ngoài phạm vi và phản hồi gửi thất bại không tăng số đếm. Vào **Công cụ → Đọc lại bộ đếm** để đồng bộ thủ công và xem lần đọc thành công gần nhất.
 - Trong lúc chờ phản hồi, ứng dụng giữ số đã đọc gần nhất của phiên hoặc báo đang chờ nếu chưa nhận được dữ liệu. Ứng dụng thử lại và tải lại thông tin phiên khi cần. Đổi phiên sẽ xóa số cũ.
-- VPN xác thực key khi khởi động và khoảng mỗi phút. Khi máy thức dậy, tiện ích yêu cầu xác thực lại. Sau tối đa 180 giây từ lần thành công gần nhất, nhóm cần key tạm dừng nếu chưa xác thực được. Khi xác thực lại thành công, tiện ích tự khôi phục nhóm trong cùng phiên. Mọi nhóm cá nhân đã áp dụng vẫn tiếp tục được lọc.
+- VPN xác thực key khi khởi động và khoảng mỗi phút. Khi máy thức dậy, tiện ích yêu cầu xác thực lại. Sau tối đa 180 giây từ lần thành công gần nhất, nhóm cần key tạm dừng nếu chưa xác thực được. Khi xác thực lại thành công, tiện ích tự khôi phục nhóm trong cùng phiên. Các nhóm cá nhân và bộ lọc không cần key đã áp dụng vẫn tiếp tục hoạt động.
 - Khi key thật sự hết hạn, bị khóa hoặc thu hồi, tiện ích dừng nhóm cần key. Nếu không còn quy tắc, VPN vẫn kết nối và QCShield báo tạm dừng lọc. Lúc này ứng dụng không chặn DNS. Sau khi gia hạn, chọn **Kiểm tra lại** rồi áp dụng thay đổi từ ứng dụng. Có thể tắt VPN thủ công bất kỳ lúc nào.
 - Bản này không bật kết nối theo yêu cầu. Nếu iOS kết thúc tiện ích, người dùng tắt VPN hoặc chuyển sang VPN khác, hãy mở QCShield để kết nối lại.
 

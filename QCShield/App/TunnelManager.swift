@@ -34,9 +34,13 @@ final class TunnelManager: ObservableObject {
     var runningPreset: Bool {
         canStop && saved?["requiresActivation"] as? Bool == true && counts?.presetEnded != true
     }
+    func hasPendingPrivacy(_ settings: FilterPreferences) -> Bool {
+        canStop && (needsRestart || (saved?["privacyZones"] as? [String] ?? []) != settings.active)
+    }
     func hasChanges(_ selection: FilterSelection) -> Bool {
         let active = counts?.presetEnded == true ? saved?["personal"] as? [String] ?? [] : applied
-        return canStop && (needsRestart || active != selection.domains || runningPreset != selection.protected ||
+        return canStop && (needsRestart || active != selection.domains ||
+            (saved?["privacyZones"] as? [String] ?? []) != selection.privacyZones || runningPreset != selection.protected ||
             (selection.protected && saved?["personal"] as? [String] != selection.personal))
     }
     @Published private(set) var testing = false
@@ -58,10 +62,10 @@ final class TunnelManager: ObservableObject {
         case .connected:
             if needsRestart { return "Cấu hình cũ · Cần áp dụng lại" }
             if counts?.presetEnded == true {
-                return onlyWaiting ? "Key không còn hiệu lực. VPN đang bật nhưng đã dừng lọc." : "Phiên key đã kết thúc. Đang dùng nhóm cá nhân."
+                return onlyWaiting ? "Key không còn hiệu lực. VPN đang bật nhưng đã dừng lọc." : "Phiên key đã kết thúc. Đang lọc theo các quy tắc không cần key."
             }
             if counts?.waitingForKey == true {
-                return onlyWaiting ? "Tạm dừng lọc. VPN đang tự xác thực lại key." : "Đang lọc nhóm cá nhân và tự xác thực lại key."
+                return onlyWaiting ? "Tạm dừng lọc. VPN đang tự xác thực lại key." : "Đang dùng quy tắc không cần key và tự xác thực lại."
             }
             if counterStale {
                 return counts == nil ? "Đang kết nối lại bộ đếm. Vào Công cụ để thử lại." : "Đang cập nhật lại. Số hiển thị là lần đọc thành công gần nhất."

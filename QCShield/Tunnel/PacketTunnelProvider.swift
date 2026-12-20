@@ -57,7 +57,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked Sendable {
                     self.queue.async {
                         guard self.generation == id else { completionHandler(self.denial()); return }
                         self.full = policy
-                        self.fallback = Policy(Policy.configuration(for: personal))
+                        self.fallback = policy.withoutPreset(personal)
                         self.secret = token
                         self.filter = DNSFilter(policy: policy)
                         self.routes = policy.routes
@@ -277,7 +277,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked Sendable {
                     for (packet, family) in zip(packets, families) where family.int32Value == AF_INET {
                         guard let result = filter.answer([UInt8](packet)) else { continue }
                         let written = self.packetFlow.writePackets([result.packet], withProtocols: [family])
-                        self.stats.record(host: result.host, blocked: result.blocked, written: written)
+                        self.stats.record(host: result.host, blocked: result.blocked, written: written,
+                                          category: filter.policy.category(for: result.host))
                     }
                 }
                 // Remain ready to read when a temporary verification pause ends.

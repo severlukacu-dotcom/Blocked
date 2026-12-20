@@ -1,2 +1,0 @@
-#!name=Locket
-#!desc=Thử hiển thị album bằng dữ liệu mẫu trên máy.

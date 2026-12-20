@@ -14,16 +14,20 @@ extension RuleBook {
 struct FilterSelection: Equatable {
     let domains: [String]
     let personal: [String]
+    let privacyZones: [String]
     let protected: Bool
     init(_ allowed: RuleBook) {
         domains = allowed.active
-        personal = RuleBook(groups: allowed.personal).active
+        privacyZones = allowed.privacy.active
+        // The fallback covers all filters that can run without an activation.
+        personal = Array(Set(allowed.personal.filter(\.enabled).flatMap(\.selected)).union(privacyZones)).sorted()
         protected = allowed.builtIn?.enabled == true
     }
     var configuration: [String: Any] {
         var config = Policy.configuration(for: domains)
         config["requiresActivation"] = protected
         config["personal"] = personal
+        config["privacyZones"] = privacyZones
         return config
     }
 }
