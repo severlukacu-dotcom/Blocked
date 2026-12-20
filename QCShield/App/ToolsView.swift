@@ -40,18 +40,24 @@ struct ToolsView: View {
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                     if vpn.status == .connected && !vpn.needsRestart {
+                        LabeledContent("Đã chặn trong phiên", value: vpn.counterText)
                         if let counts = vpn.counts {
-                            LabeledContent("Đã chặn trong phiên", value: counts.blocked.formatted())
                             LabeledContent("Lỗi gửi phản hồi", value: counts.writeErrors.formatted())
                         }
+                        if let time = vpn.readings.updated {
+                            LabeledContent("Cập nhật gần nhất", value: time.formatted(date: .omitted, time: .standard))
+                        }
+                        Button { vpn.refreshCounter() } label: {
+                            Label("Đọc lại bộ đếm", systemImage: "arrow.clockwise")
+                        }.disabled(vpn.testing || vpn.busy)
                         Button { vpn.checkDNS() } label: {
                             Label(vpn.testing ? "Đang kiểm tra…" : "Kiểm tra DNS", systemImage: "waveform.path.ecg")
-                        }.disabled(vpn.testing)
+                        }.disabled(vpn.testing || vpn.onlyWaiting)
                         if let result = vpn.testResult { Text(result).font(.subheadline) }
                     }
                 } header: { Text("VPN và DNS") }
                 footer: {
-                    Text("Kiểm tra DNS dùng tên miền con ngẫu nhiên trong cấu hình VPN hiện tại. Nếu thiết bị dùng DNS khác, máy chủ đó có thể nhận truy vấn thử.")
+                    Text("Bộ đếm tính phản hồi DNS đã chặn thành công trong phiên này. Truy vấn thử không cộng vào tổng. Kiểm tra DNS dùng tên miền con ngẫu nhiên trong cấu hình VPN hiện tại. Nếu thiết bị dùng DNS khác, máy chủ đó có thể nhận truy vấn thử.")
                 }
 
                 if vpn.installed {

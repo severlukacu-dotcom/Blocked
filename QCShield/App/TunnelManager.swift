@@ -9,7 +9,22 @@ final class TunnelManager: ObservableObject {
     @Published private(set) var loaded = false
     @Published private(set) var installed = false
     @Published var message: String?
-    @Published private(set) var counts: DNSStats?
+    @Published private(set) var readings = CounterReadings()
+    var counts: DNSStats? { readings.value }
+    var counterStale: Bool { readings.failures > 0 }
+    var counterText: String {
+        if let counts = counts { return counts.blocked.formatted() }
+        if status == .connected || status == .reasserting { return counterStale ? "Chờ" : "…" }
+        return "0"
+    }
+    var pausedPreset: Bool { counts?.waitingForKey == true || counts?.presetEnded == true }
+    var onlyWaiting: Bool { pausedPreset && (saved?["personal"] as? [String] ?? []).isEmpty }
+    private var activeSession: NETunnelProviderSession?
+    private var sessionEpoch = UUID()
+    private var readTimeout: Task<Void, Never>?
+    private var retryRead: Task<Void, Never>?
+    private var connectionDate: Date?
+    private var lastReload: Date?
     @Published private(set) var needsRestart = false
     @Published private(set) var applied: [String] = []
 
@@ -42,8 +57,16 @@ final class TunnelManager: ObservableObject {
         switch status {
         case .connected:
             if needsRestart { return "Cấu hình cũ · Cần áp dụng lại" }
-            if counts?.presetEnded == true { return "Phiên key đã kết thúc. Đang dùng nhóm cá nhân." }
-            guard let counts = counts else { return "VPN đã bật · Chưa đọc được bộ đếm" }
+            if counts?.presetEnded == true {
+                return onlyWaiting ? "Key không còn hiệu lực. VPN đang bật nhưng đã dừng lọc." : "Phiên key đã kết thúc. Đang dùng nhóm cá nhân."
+            }
+            if counts?.waitingForKey == true {
+                return onlyWaiting ? "Tạm dừng lọc. VPN đang tự xác thực lại key." : "Đang lọc nhóm cá nhân và tự xác thực lại key."
+            }
+            if counterStale {
+                return counts == nil ? "Đang kết nối lại bộ đếm. Vào Công cụ để thử lại." : "Đang cập nhật lại. Số hiển thị là lần đọc thành công gần nhất."
+            }
+            guard let counts = counts else { return "Đang đồng bộ bộ đếm…" }
             if counts.writeErrors > 0 { return "Có lỗi phản hồi DNS · Xem thông tin" }
             if counts.blocked == 0 { return "VPN đã bật · Chưa ghi nhận truy vấn bị chặn" }
             return "Đã chặn \(counts.blocked) truy vấn DNS"
@@ -59,12 +82,16 @@ final class TunnelManager: ObservableObject {
         needsRestart = canStop && !Policy.isCurrent(proto?.providerConfiguration)
         let selected = proto?.providerConfiguration?["domains"] as? [String] ?? []
         applied = canStop ? selected.sorted() : []
-        if status != .connected || needsRestart {
-            counts = nil
+        if status == .reasserting && !needsRestart {
+            cancelRequest()
             testID = nil
             testing = false
-            testResult = nil
+        } else if status != .connected || needsRestart {
+            resetReadings()
         } else {
+            let date = current?.connection.connectedDate
+            if let previous = connectionDate, let date = date, abs(previous.timeIntervalSince(date)) > 1 { resetReadings() }
+            if let date = date { connectionDate = date }
             updateCounts()
         }
     }
@@ -77,32 +104,103 @@ final class TunnelManager: ObservableObject {
         return own.first { [.connected, .connecting, .reasserting].contains($0.connection.status) } ?? own.first
     }
 
+    private func cancelRequest() {
+        readTimeout?.cancel()
+        readTimeout = nil
+        retryRead?.cancel()
+        retryRead = nil
+        activeSession = nil
+        readings.invalidate()
+    }
+
+    private func resetReadings() {
+        cancelRequest()
+        readings = CounterReadings()
+        sessionEpoch = UUID()
+        connectionDate = nil
+        lastReload = nil
+        testID = nil
+        testing = false
+        testResult = nil
+    }
+
     private func request(_ data: Data, completion: @escaping (DNSStats?) -> Void) {
-        guard status == .connected, !needsRestart,
-              let session = current?.connection as? NETunnelProviderSession else {
-            completion(nil)
-            return
+        guard status == .connected, !needsRestart else { completion(nil); return }
+        cancelRequest()
+        let ticket = readings.begin()
+        // Keep the exact session alive until a reply or timeout. NetworkExtension
+        // may vend another wrapper when the preferences are refreshed.
+        activeSession = current?.connection as? NETunnelProviderSession
+        let finish: @MainActor (Data?) -> Void = { [weak self] reply in
+            guard let self = self, self.readings.pending == ticket else { return }
+            self.readTimeout?.cancel()
+            self.readTimeout = nil
+            self.activeSession = nil
+            guard self.status == .connected, self.current?.connection.status == .connected else {
+                self.readings.invalidate()
+                self.updateStatus()
+                return
+            }
+            if let previous = self.connectionDate, let date = self.current?.connection.connectedDate, abs(previous.timeIntervalSince(date)) > 1 {
+                self.updateStatus()
+                return
+            }
+            let valid = self.readings.accept(reply, ticket: ticket)
+            completion(valid ? self.counts : nil)
+            if !valid { self.recoverCounter() }
+        }
+        guard let session = activeSession else { finish(nil); return }
+        readTimeout = Task {
+            do { try await Task.sleep(nanoseconds: 2_000_000_000) } catch { return }
+            finish(nil)
         }
         do {
-            try session.sendProviderMessage(data) { [weak self, weak session] reply in
-                Task { @MainActor in
-                    guard let self = self, let session = session,
-                          session === self.current?.connection, self.status == .connected else { return }
-                    let snapshot = reply.flatMap { try? JSONDecoder().decode(DNSStats.self, from: $0) }
-                    self.counts = snapshot
-                    completion(snapshot)
+            try session.sendProviderMessage(data) { reply in
+                Task { @MainActor in finish(reply) }
+            }
+        } catch { finish(nil) }
+    }
+
+    // Keep last good data on transient IPC failures. Retry once quickly, then
+    // reload the live manager without disconnecting or rewriting the profile.
+    private func recoverCounter(manual: Bool = false) {
+        let epoch = sessionEpoch
+        retryRead?.cancel()
+        let reload = manual || (readings.failures >= 2 && (lastReload?.timeIntervalSinceNow ?? -20) <= -15)
+        guard reload || readings.failures == 1 else { retryRead = nil; return }
+        retryRead = Task { [weak self] in
+            if !manual {
+                do { try await Task.sleep(nanoseconds: 450_000_000) } catch { return }
+            }
+            guard let self = self, self.sessionEpoch == epoch, !Task.isCancelled else { return }
+            if reload && !self.busy {
+                self.lastReload = Date()
+                let manager = try? await self.fetch()
+                guard self.sessionEpoch == epoch, !Task.isCancelled else { return }
+                if let manager = manager, manager.connection.status == .connected,
+                   self.status == .connected, !self.busy {
+                    self.current = manager
                 }
             }
-        } catch {
-            counts = nil
-            completion(nil)
+            self.retryRead = nil
+            self.updateStatus()
         }
     }
 
+    func refreshCounter() {
+        guard status == .connected, !needsRestart, !testing, !busy else { return }
+        cancelRequest()
+        recoverCounter(manual: true)
+    }
+
     func updateCounts() {
-        guard status == .connected, !needsRestart, !testing else { return }
+        #if targetEnvironment(simulator)
+        if ProcessInfo.processInfo.arguments.contains("-PreviewDashboard") { return }
+        #endif
+        guard status == .connected, !needsRestart, !testing, readings.pending == nil, retryRead == nil else { return }
         request(DNSStats.snapshot) { _ in }
     }
+
 
     private func finishTest(_ id: UUID, _ result: String) {
         guard testID == id else { return }
@@ -113,6 +211,7 @@ final class TunnelManager: ObservableObject {
 
     func checkDNS() {
         guard status == .connected, !needsRestart, !testing else { return }
+        guard !onlyWaiting else { return }
         let id = UUID()
         testID = id
         testing = true
@@ -156,6 +255,18 @@ final class TunnelManager: ObservableObject {
         #if targetEnvironment(simulator)
         // Simulators can show and edit the offline library without VPN permissions.
         if ProcessInfo.processInfo.arguments.contains("-PreviewDashboard") {
+            // Exercise the provider wire format on the disposable simulator.
+            if ProcessInfo.processInfo.arguments.contains("-PreviewTools") {
+                var sample = DNSStats()
+                for _ in 0..<7 { sample.record(host: "example.org", blocked: true, written: true) }
+                var reader = CounterReadings()
+                let ticket = reader.begin()
+                precondition(reader.accept(sample.reply(to: DNSStats.snapshot, policy: nil), ticket: ticket))
+                precondition(reader.value?.blocked == 7)
+                readings = reader
+                status = .connected
+                applied = ["example.org", "news.example.net"]
+            }
             loaded = true
             return
         }
@@ -190,6 +301,7 @@ final class TunnelManager: ObservableObject {
                 catch { message = (error as? ActivationError ?? .offline).localizedDescription; return }
             }
             let manager = try await fetch() ?? NETunnelProviderManager()
+            resetReadings()
             current = manager
             if manager.connection.status == .connected {
                 manager.connection.stopVPNTunnel()
@@ -229,6 +341,7 @@ final class TunnelManager: ObservableObject {
     }
 
     func stop() {
+        cancelRequest()
         current?.connection.stopVPNTunnel()
         updateStatus()
     }

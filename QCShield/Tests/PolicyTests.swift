@@ -206,5 +206,66 @@ enum PolicyTests {
         stats.beginTest(in: policy)
         precondition(!stats.testAnswered && stats.testName != probe)
         print("Passed \(count) integrated policy/packet cases, profile migration and DNS counters")
+
+        // The exact same producer and receiver code is used by extension and app.
+        var tunnel = DNSStats()
+        var meter = CounterReadings()
+        let firstRead = meter.begin()
+        precondition(meter.accept(tunnel.reply(to: DNSStats.snapshot, policy: policy), ticket: firstRead))
+        precondition(meter.value?.blocked == 0 && meter.failures == 0)
+        let actual = filter.answer(datagram(names[0], 1))!
+        tunnel.record(host: actual.host, blocked: actual.blocked, written: true)
+        let realRead = meter.begin()
+        precondition(meter.accept(tunnel.reply(to: DNSStats.snapshot, policy: policy), ticket: realRead))
+        precondition(meter.value?.blocked == 1)
+        let updated = meter.updated
+        for bad in [nil, Data(), Data("{}".utf8), Data(#"{"blocked":-1}"#.utf8)] as [Data?] {
+            let request = meter.begin()
+            precondition(!meter.accept(bad, ticket: request))
+            precondition(meter.value?.blocked == 1 && meter.updated == updated && meter.pending == nil)
+        }
+        let stale = meter.begin()
+        let newest = meter.begin()
+        precondition(!meter.accept(Data(#"{"blocked":0}"#.utf8), ticket: stale))
+        precondition(meter.pending == newest)
+        precondition(meter.accept(Data(#"{"blocked":2}"#.utf8), ticket: newest))
+        precondition(meter.failures == 0 && meter.value?.blocked == 2 && meter.value?.writeErrors == 0)
+        let invalidatedTicket = meter.begin()
+        meter = CounterReadings()
+        precondition(!meter.accept(Data(#"{"blocked":99}"#.utf8), ticket: invalidatedTicket) && meter.value == nil)
+        tunnel.waitingForKey = true
+        let paused = meter.begin()
+        precondition(meter.accept(tunnel.reply(to: DNSStats.snapshot, policy: nil), ticket: paused))
+        precondition(meter.value?.waitingForKey == true && meter.value?.blocked == 1)
+        precondition(tunnel.reply(to: DNSStats.beginTest, policy: nil) == nil)
+        precondition(tunnel.reply(to: Data(), policy: policy) == nil)
+        tunnel.waitingForKey = false
+        let test = meter.begin()
+        precondition(meter.accept(tunnel.reply(to: DNSStats.beginTest, policy: policy), ticket: test))
+        let name = meter.value!.testName!
+        tunnel.record(host: name, blocked: true, written: true)
+        let success = meter.begin()
+        precondition(meter.accept(tunnel.reply(to: DNSStats.snapshot, policy: policy), ticket: success))
+        precondition(meter.value?.testAnswered == true && meter.value?.blocked == 1)
+        print("Passed provider snapshot, nil, timeout, invalid payload, delayed reply, legacy decoding, reset, pending and probe")
+
+        let start = ContinuousClock().now
+        let original = Grant(server: 5000, deadline: 8600, suffix: "123456", token: nil)
+        let firstLease = TunnelLease(original, started: start)
+        let wakeTime = start.advanced(by: .seconds(700))
+        precondition(firstLease.phase(at: start.advanced(by: .seconds(179))) == .active)
+        precondition(firstLease.phase(at: start.advanced(by: .seconds(180))) == .awaitingVerification)
+        precondition(firstLease.phase(at: wakeTime) == .awaitingVerification)
+        let awake = Grant(server: 5700, deadline: 8600, suffix: "123456", token: nil)
+        let renewed = TunnelLease(awake, started: wakeTime)
+        precondition(renewed.phase(at: wakeTime) == .active && renewed.expires == firstLease.expires)
+        precondition(renewed.phase(at: firstLease.expires) == .ended)
+        let short = TunnelLease(Grant(server: 5000, deadline: 5020, suffix: "123456", token: nil), started: start)
+        precondition(short.phase(at: start.advanced(by: .seconds(20))) == .ended)
+        precondition(TunnelLease.retryDelay(.offline) == 12 && TunnelLease.retryDelay(.limited) == 60)
+        for error in [ActivationError.expired, .invalid, .blocked, .revoked] {
+            precondition(TunnelLease.retryDelay(error) == nil)
+        }
+        print("Passed lock, wake, network retry, revocation and hard expiry boundaries")
     }
 }

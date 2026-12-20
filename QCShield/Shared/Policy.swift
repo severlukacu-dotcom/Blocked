@@ -45,6 +45,7 @@ struct DNSStats: Codable {
     static let snapshot = Data("stats.v2".utf8)
     static let beginTest = Data("test.v2".utf8)
     var presetEnded = false
+    var waitingForKey = false
     var blocked = 0
     var writeErrors = 0
     var testName: String?
@@ -65,5 +66,64 @@ struct DNSStats: Codable {
         guard didBlock else { return }
         if host == testName { testAnswered = true }
         else { blocked += 1 }
+    }
+}
+
+// Keep the same wire commands as 1.9. Accept older replies that predate the
+// status flags, but never turn a missing or damaged count into a real zero.
+extension DNSStats {
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        blocked = try values.decode(Int.self, forKey: .blocked)
+        writeErrors = try values.decodeIfPresent(Int.self, forKey: .writeErrors) ?? 0
+        guard blocked >= 0, writeErrors >= 0 else {
+            throw DecodingError.dataCorruptedError(forKey: .blocked, in: values, debugDescription: "Negative DNS count")
+        }
+        presetEnded = try values.decodeIfPresent(Bool.self, forKey: .presetEnded) ?? false
+        waitingForKey = try values.decodeIfPresent(Bool.self, forKey: .waitingForKey) ?? false
+        testName = try values.decodeIfPresent(String.self, forKey: .testName)
+        testAnswered = try values.decodeIfPresent(Bool.self, forKey: .testAnswered) ?? false
+    }
+
+    mutating func reply(to command: Data, policy: Policy?) -> Data? {
+        if command == Self.beginTest {
+            guard let policy = policy else { return nil }
+            beginTest(in: policy)
+        } else if command != Self.snapshot {
+            return nil
+        }
+        return try? JSONEncoder().encode(self)
+    }
+}
+
+/// Only a reply for the current ticket can publish a snapshot. The ticket
+/// survives replacement of the system's connection wrapper, not a new VPN run.
+struct CounterReadings {
+    private(set) var value: DNSStats?
+    private(set) var pending: UUID?
+    private(set) var failures = 0
+    private(set) var updated: Date?
+
+    mutating func begin() -> UUID {
+        let ticket = UUID()
+        pending = ticket
+        return ticket
+    }
+
+    mutating func invalidate() { pending = nil }
+
+    @discardableResult
+    mutating func accept(_ data: Data?, ticket: UUID) -> Bool {
+        guard pending == ticket else { return false }
+        pending = nil
+        guard let data = data, data.count <= 4096,
+              let stats = try? JSONDecoder().decode(DNSStats.self, from: data) else {
+            failures += 1
+            return false
+        }
+        value = stats
+        updated = Date()
+        failures = 0
+        return true
     }
 }

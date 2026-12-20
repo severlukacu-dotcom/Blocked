@@ -2,7 +2,7 @@
 
 [![Build QCShield IPA](https://github.com/severlukacu-dotcom/Blocked/actions/workflows/qcshield.yml/badge.svg)](https://github.com/severlukacu-dotcom/Blocked/actions/workflows/qcshield.yml)
 
-QCShield dùng VPN cục bộ để lọc một nhóm truy vấn DNS trên iPhone và iPad chạy iOS/iPadOS 16 trở lên. Ứng dụng có giao diện tiếng Việt. Bản 1.9 tính thời hạn riêng cho từng thiết bị và hỗ trợ tối đa 10.000 máy trên một key. Ứng dụng không còn hẹn giờ tự tắt. Bộ lọc mặc định tắt và không tự kết nối.
+QCShield dùng VPN cục bộ để lọc một nhóm truy vấn DNS trên iPhone và iPad chạy iOS/iPadOS 16 trở lên. Ứng dụng có giao diện tiếng Việt. Bản 1.9.1 tính thời hạn riêng cho từng thiết bị và hỗ trợ tối đa 10.000 máy trên một key. Ứng dụng không còn hẹn giờ tự tắt. Bộ lọc mặc định tắt và không tự kết nối.
 
 **Cân nhắc trước khi bật.** Thông báo đẩy, ứng dụng Tìm, đăng nhập Tài khoản Apple, đồng bộ iCloud, Chuyển tiếp bảo mật, thiết lập hoặc cập nhật thiết bị có thể bị gián đoạn. Tránh thử trên thiết bị đang cần nhận thông báo quan trọng. VPN khác có thể bị ngắt khi bật QCShield.
 
@@ -26,7 +26,15 @@ QCShield dùng VPN cục bộ để lọc một nhóm truy vấn DNS trên iPhon
 | Cấp lại key | Vô hiệu hóa mã và phiên cũ. Sao chép mã mới và gửi riêng cho người được phép. |
 | Xóa vĩnh viễn | Xóa key cùng dữ liệu đăng ký và lịch sử, không thể hoàn tác. |
 
-Để dùng nhóm có sẵn, cần mạng khi kích hoạt và khi khởi động VPN từ ứng dụng. Tiện ích nhận mã phiên khi khởi chạy, không lưu vào cấu hình VPN, kiểm tra lại khoảng 60 giây một lần và chỉ giữ quyền tối đa 180 giây sau lần xác thực thành công gần nhất hoặc đến hạn nếu sớm hơn. Nếu mất quyền, tiện ích áp dụng lại nhóm riêng còn hiệu lực hoặc dừng khi không còn nhóm. Việc chuyển cấu hình có thể làm VPN gián đoạn. Khi nâng cấp từ bản cũ, tắt VPN cũ và mở từ QCShield để tạo cấu hình mới.
+## Bộ đếm và kết nối trong bản 1.9.1
+
+Khi cập nhật, tắt VPN cũ một lần và bật lại từ QCShield để nạp tiện ích mới. Cần ký cả hai thành phần với quyền Packet Tunnel. Không cần thêm App Group.
+
+- **Đã chặn** hiển thị 0 khi tắt. Khi kết nối, số này đếm các phản hồi chặn đã gửi thành công trong phiên hiện tại. Truy vấn thử, tên miền ngoài phạm vi và phản hồi gửi thất bại không tăng số đếm. Vào **Công cụ → Đọc lại bộ đếm** để đồng bộ thủ công và xem lần đọc thành công gần nhất.
+- Trong lúc chờ phản hồi, ứng dụng giữ số đã đọc gần nhất của phiên hoặc báo đang chờ nếu chưa nhận được dữ liệu. Ứng dụng thử lại và tải lại thông tin phiên khi cần. Đổi phiên sẽ xóa số cũ.
+- VPN xác thực key khi khởi động và khoảng mỗi phút. Khi máy thức dậy, tiện ích yêu cầu xác thực lại. Sau tối đa 180 giây từ lần thành công gần nhất, nhóm cần key tạm dừng nếu chưa xác thực được. Khi xác thực lại thành công, tiện ích tự khôi phục nhóm trong cùng phiên. Mọi nhóm cá nhân đã áp dụng vẫn tiếp tục được lọc.
+- Khi key thật sự hết hạn, bị khóa hoặc thu hồi, tiện ích dừng nhóm cần key. Nếu không còn quy tắc, VPN vẫn kết nối và QCShield báo tạm dừng lọc. Lúc này ứng dụng không chặn DNS. Sau khi gia hạn, chọn **Kiểm tra lại** rồi áp dụng thay đổi từ ứng dụng. Có thể tắt VPN thủ công bất kỳ lúc nào.
+- Bản này không bật kết nối theo yêu cầu. Nếu iOS kết thúc tiện ích, người dùng tắt VPN hoặc chuyển sang VPN khác, hãy mở QCShield để kết nối lại.
 
 Khóa áp dụng cho nhóm có sẵn trên bản ứng dụng này. Người dùng vẫn được tạo quy tắc riêng. Mã nguồn công khai và bản IPA có thể ký lại, nên cơ chế này không ngăn được việc sửa mã nguồn, biên dịch lại hoặc dùng bản cũ.
 

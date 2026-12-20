@@ -129,6 +129,7 @@ struct Dashboard: View {
             if args.contains("-PreviewBatch"), let group = store.book.personal.first { sheet = .batch(group) }
             if args.contains("-PreviewBackup") { sheet = .backup }
             if args.contains("-PreviewKey") { sheet = .license }
+            if args.contains("-PreviewTools") { sheet = .tools }
             #endif
         }
         .onChange(of: phase) { state in
@@ -152,7 +153,7 @@ struct Dashboard: View {
                     Image(systemName: "checkmark.shield.fill").font(.title2)
                         .foregroundStyle(Palette.tint)
                     Text("QCShield").font(.system(.title2, design: .rounded, weight: .bold))
-                    Text("1.9").font(.caption2.bold()).foregroundStyle(Palette.tint)
+                    Text("1.9.1").font(.caption2.bold()).foregroundStyle(Palette.tint)
                         .padding(.horizontal, 8).padding(.vertical, 4).background(Palette.tint.opacity(0.12), in: Capsule())
                     Spacer()
                     if store.canUndo {
@@ -318,7 +319,7 @@ private struct StatusPanel: View {
         if vpn.busy { return "Đang cập nhật" }
         if !vpn.loaded { return "Chưa kết nối" }
         switch vpn.status {
-        case .connected: return "VPN đã bật"
+        case .connected: return vpn.onlyWaiting ? "VPN bật · Tạm dừng lọc" : "VPN đã bật"
         case .connecting, .reasserting: return "Đang kết nối"
         case .disconnecting: return "Đang tắt"
         default: return "Bộ lọc đang tắt"
@@ -348,10 +349,16 @@ private struct StatusPanel: View {
                 Divider().frame(height: 25).overlay(.white.opacity(0.14))
                 metric("\(selected)", "Tên miền")
                 Divider().frame(height: 25).overlay(.white.opacity(0.14))
-                metric(vpn.counts.map { $0.blocked.formatted() } ?? "–", "Đã chặn")
+                metric(vpn.counterText, "Đã chặn")
             }.padding(.vertical, 12).background(.black.opacity(0.18), in: RoundedRectangle(cornerRadius: 19))
-            if live && (vpn.counts == nil || vpn.needsRestart || vpn.counts?.presetEnded == true || (vpn.counts?.writeErrors ?? 0) > 0) {
-                Text(vpn.label).font(.footnote)
+            if live && (vpn.counts == nil || vpn.needsRestart || vpn.pausedPreset || vpn.counterStale || (vpn.counts?.writeErrors ?? 0) > 0) {
+                Text(vpn.label).font(.footnote).fixedSize(horizontal: false, vertical: true)
+                if vpn.counterStale && !vpn.testing {
+                    Button { vpn.refreshCounter() } label: {
+                        Label("Đọc lại bộ đếm", systemImage: "arrow.clockwise")
+                            .font(.subheadline.weight(.semibold)).frame(minHeight: 38)
+                    }.tint(Palette.mint)
+                }
             }
         }
         .foregroundStyle(.white).padding(15)

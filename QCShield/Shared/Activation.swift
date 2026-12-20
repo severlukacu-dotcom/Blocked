@@ -150,3 +150,28 @@ enum HardwareName {
     ]
     static func model(_ raw: String) -> String { names[raw] ?? raw }
 }
+
+// A short online authorization and the paid-through date are different.
+// During a missed refresh only personal rules may be used. Both deadlines
+// advance while the phone is locked and are independent of wall-clock edits.
+struct TunnelLease {
+    enum Phase: Equatable { case active, awaitingVerification, ended }
+    let renewBy: ContinuousClock.Instant
+    let expires: ContinuousClock.Instant
+
+    init(_ grant: Grant, started: ContinuousClock.Instant) {
+        renewBy = started.advanced(by: .seconds(grant.validFor))
+        expires = started.advanced(by: .seconds(max(0, grant.deadline - grant.server)))
+    }
+    func phase(at time: ContinuousClock.Instant) -> Phase {
+        if time >= expires { return .ended }
+        return time >= renewBy ? .awaitingVerification : .active
+    }
+    static func retryDelay(_ error: ActivationError) -> Int? {
+        switch error {
+        case .offline: return 12
+        case .limited: return 60
+        default: return nil
+        }
+    }
+}
