@@ -15,7 +15,7 @@ func testPrivacyFilters(_ defaults: RuleBook) throws {
                     "apple.com", "zalo.me", "vnexpress.net", "notdoubleclick.net",
                     "doubleclick.net.example.org", Activation.endpoint.host!]
     for kind in PrivacyFilter.allCases {
-        var single = book
+        var single = defaults
         single.privacy.set(kind, enabled: true)
         let selection = FilterSelection(single.permitted(false))
         precondition(selection.domains == kind.hosts && selection.personal == kind.hosts)
